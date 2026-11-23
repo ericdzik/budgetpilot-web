@@ -4,6 +4,8 @@ import { toast } from 'react-hot-toast'
 import { Plus, Trash2 } from 'lucide-react'
 import api from '../config/api'
 import useAuthStore from '../store/authStore'
+import ProductPicker from '../components/stock/ProductPicker'
+import { documentUnit, fmtQty } from '../services/productService'
 import useCelebrationStore from '../store/celebrationStore'
 import useCurrencyStore, { ALL_CURRENCIES, formatAmount } from '../store/currencyStore'
 import UserBadge from '../components/ui/UserBadge'
@@ -32,6 +34,8 @@ function newItem() {
   return {
     id: Date.now() + Math.random(),
     description: '',
+    product_id: null,     // produit du catalogue (gestion de stock), facultatif
+    _product: null,       // résumé du produit choisi (affichage seulement)
     category: 'Produits/Services',
     forfait: false,
     unit: 'unité',
@@ -148,6 +152,8 @@ export default function DocumentFormPage() {
 
             return {
               id: it.id || Date.now() + Math.random(),
+              product_id: it.product_id || null,
+              _product: it.product_id ? { id: it.product_id, name: it.product?.name } : null,
               description: it.description || '',
               category: it.category || 'Produits/Services',
               forfait: false,
@@ -342,6 +348,19 @@ export default function DocumentFormPage() {
     setItems((prev) => prev.filter((it) => it.id !== id))
   }
 
+  // Produit du catalogue choisi sur une ligne : description, unité et prix se remplissent (la ligne reste modifiable)
+  const applyProduct = (itemId, product) => setItems((prev) => prev.map((it) => {
+    if (it.id !== itemId) return it
+    const qty = Number(it.quantity) > 0 ? Number(it.quantity) : 1
+    const price = Number(product.sale_price) || 0
+    return {
+      ...it, product_id: product.id, _product: product, description: product.name,
+      unit: documentUnit(product.unit), forfait: false, quantity: qty, unit_price: price, total_price: qty * price,
+      _manualFields: ['qty', 'price'],
+    }
+  }))
+  const unlinkProduct = (itemId) => setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, product_id: null, _product: null } : it)))
+
   const addItem = () => setItems((prev) => [...prev, newItem()])
 
   // ── Calculs — logique identique au mobile ──
@@ -469,6 +488,7 @@ export default function DocumentFormPage() {
         title: docTitle.trim() || null,
         ...(isInvoice ? { payment_method: paymentMethod } : {}),
         items: items.map((it) => ({
+          product_id: it.product_id || null,
           description: it.description.trim(),
           category: it.category,
           forfait: it.forfait,
@@ -665,6 +685,12 @@ export default function DocumentFormPage() {
                   <label style={labelStyle}>Intitulé <span style={{ color: 'red' }}>*</span></label>
                   <input type="text" placeholder="Description du produit/service"
                     value={it.description} onChange={(e) => updateItem(it.id, 'description', e.target.value)} style={inputStyle} />
+                  <ProductPicker linked={it._product} onPick={(p) => applyProduct(it.id, p)} onUnlink={() => unlinkProduct(it.id)} />
+                  {isInvoice && it._product?.track_stock && Number(it.quantity) > Number(it._product.stock_quantity) && (
+                    <p style={{ margin: '6px 0 0', fontSize: 12, color: '#E65100' }}>
+                      Stock insuffisant : il reste {fmtQty(it._product.stock_quantity)} {it._product.unit}. La facture reste possible.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label style={labelStyle}>Catégorie</label>
