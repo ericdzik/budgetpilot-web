@@ -679,8 +679,8 @@ export default function DocumentFormPage() {
                 </button>
               </div>
 
-              {/* Ligne 1 : Intitulé | Catégorie | Forfait */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 120px', gap: '12px', marginBottom: '12px', alignItems: 'end' }}>
+              {/* Ligne 1 : Intitulé | Catégorie | Forfait — alignés en haut : le choix du catalogue ajoute des lignes sous l'intitulé */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 120px', gap: '12px', marginBottom: '12px', alignItems: 'start' }}>
                 <div>
                   <label style={labelStyle}>Intitulé <span style={{ color: 'red' }}>*</span></label>
                   <input type="text" placeholder="Description du produit/service"

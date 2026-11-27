@@ -21,6 +21,14 @@ export const productService = {
 
   get: (id) => api.get(`/products/${id}`),
 
+  // Synthèse du catalogue actif : valeur du stock, ruptures et stocks faibles
+  summary: () => api.get('/products/summary'),
+
+  movements: (id, params = {}) => api.get(`/products/${id}/movements`, { params }),
+
+  // { type: 'in' | 'out' | 'adjustment', quantity | counted_quantity, reason, unit_cost, note }
+  addMovement: (id, data) => api.post(`/products/${id}/movements`, data),
+
   create: (data) => api.post('/products', toFormData(data), multipart),
 
   // POST (et non PATCH) : Laravel ne lit pas un formulaire multipart envoyé en PATCH
@@ -42,6 +50,27 @@ export const productService = {
 }
 
 export const STOCK_UNITS = ['pièce', 'kg', 'g', 'litre', 'ml', 'mètre', 'carton', 'sac', 'boîte', 'paquet', 'lot', 'heure', 'jour', 'forfait']
+
+/** Motifs proposés à l'enregistrement d'un mouvement : [code serveur, libellé]. */
+export const STOCK_REASONS = {
+  in: [['purchase', 'Achat'], ['return', 'Retour client'], ['opening', 'Stock de départ'], ['other', 'Autre']],
+  out: [['sale', 'Vente'], ['loss', 'Perte'], ['breakage', 'Casse'], ['internal', 'Usage interne'], ['other', 'Autre']],
+}
+
+/** Libellé d'un mouvement : son motif, ou son type à défaut. « count » et « reversal » ne se choisissent pas. */
+export function movementLabel({ type, reason }) {
+  const found = [...STOCK_REASONS.in, ...STOCK_REASONS.out, ['count', 'Inventaire'], ['reversal', 'Annulation']].find(([code]) => code === reason)
+  if (found) return found[1]
+  return type === 'in' ? 'Entrée' : type === 'out' ? 'Sortie' : 'Ajustement'
+}
+
+/** Saisie « 2,5 » ou « 1 200 » → nombre ; null si vide ou illisible. */
+export function parseNumber(value) {
+  const text = String(value ?? '').replace(/\s/g, '').replace(',', '.')
+  if (text === '') return null
+  const n = Number(text)
+  return Number.isFinite(n) ? n : null
+}
 
 /** Quantité lisible : 12, 2,5, 0,125 (jusqu'à 3 décimales, sans zéros inutiles). */
 export function fmtQty(value) {

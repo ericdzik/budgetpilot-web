@@ -6,7 +6,7 @@ import Spinner from '../ui/Spinner'
 import { productService, apiError } from '../../services/productService'
 
 const PRIMARY = '#1E88E5'
-const input = { flex: 1, padding: '10px 14px', borderRadius: 10, border: '1px solid #e0e0e0', fontSize: 14, outline: 'none', boxSizing: 'border-box' }
+const input = { flex: 1, padding: '10px 14px', borderRadius: 10, border: '1px solid #e0e0e0', fontSize: 16, outline: 'none', boxSizing: 'border-box' }
 
 /** Catégories de produits de l'entreprise : ajouter, renommer, supprimer (les produits restent, sans catégorie). */
 export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }) {
@@ -54,7 +54,7 @@ export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }
         <form onSubmit={add} style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
           <input style={input} placeholder="Nouvelle catégorie (ex. Boissons)" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
           <button type="submit" disabled={busy || !name.trim()}
-            style={{ padding: '10px 18px', background: PRIMARY, color: '#fff', border: 'none', borderRadius: 10, fontWeight: 600, fontSize: 14, cursor: 'pointer', opacity: busy || !name.trim() ? 0.5 : 1 }}>
+            style={{ padding: '10px 18px', background: PRIMARY, color: '#fff', border: 'none', borderRadius: 10, fontWeight: 600, fontSize: 16, cursor: 'pointer', opacity: busy || !name.trim() ? 0.5 : 1 }}>
             Ajouter
           </button>
         </form>
@@ -63,7 +63,7 @@ export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: 24 }}><Spinner /></div>
       ) : categories.length === 0 ? (
-        <p style={{ color: '#888', fontSize: 14, textAlign: 'center', margin: '16px 0' }}>Aucune catégorie pour l'instant.</p>
+        <p style={{ color: '#888', fontSize: 16, textAlign: 'center', margin: '16px 0' }}>Aucune catégorie pour l'instant.</p>
       ) : (
         <div>
           {categories.map((c) => (
@@ -77,8 +77,8 @@ export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }
                 </>
               ) : (
                 <>
-                  <span style={{ flex: 1, fontSize: 14, color: '#111', fontWeight: 500 }}>{c.name}</span>
-                  <span style={{ fontSize: 12, color: '#999' }}>{c.products_count} produit{c.products_count > 1 ? 's' : ''}</span>
+                  <span style={{ flex: 1, fontSize: 16, color: '#111', fontWeight: 500 }}>{c.name}</span>
+                  <span style={{ fontSize: 14, color: '#999' }}>{c.products_count} produit{c.products_count > 1 ? 's' : ''}</span>
                   {canWrite && <button onClick={() => { setEditingId(c.id); setEditName(c.name) }} title="Renommer" style={iconBtn(PRIMARY)}><Pencil size={15} /></button>}
                   {canWrite && (
                     <button onClick={() => run(() => productService.removeCategory(c.id), 'Catégorie supprimée')} title="Supprimer" style={iconBtn('#E53935')}><Trash2 size={15} /></button>

@@ -1,143 +1,229 @@
-import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Camera, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Modal from '../ui/Modal'
-import { productService, STOCK_UNITS, apiError } from '../../services/productService'
+import CustomSelect from '../ui/CustomSelect'
+import Chip from './Chip'
+import CategoriesModal from './CategoriesModal'
+import { productService, parseNumber, fmtMoney, apiError } from '../../services/productService'
 
 const PRIMARY = '#1E88E5'
-const field = { width: '100%', padding: '10px 14px', borderRadius: 10, border: '1px solid #e0e0e0', background: '#fff', fontSize: 14, color: '#111', outline: 'none', boxSizing: 'border-box' }
-const label = { display: 'block', fontSize: 13, fontWeight: 600, color: '#444', marginBottom: 6 }
+const field = { width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid #e0e0e0', background: '#fff', fontSize: 16, color: '#000', outline: 'none', boxSizing: 'border-box' }
+const label = { display: 'block', fontSize: 15, color: '#000', marginBottom: 6 }
+const hint = { margin: '6px 0 0', fontSize: 14, color: '#777' }
+const block = { border: '1px solid #eef0f2', borderRadius: 16, padding: 16, marginBottom: 12 }
+const twoColumns = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }
 
-const EMPTY = { name: '', reference: '', category_id: '', unit: 'pièce', sale_price: '', purchase_price: '', min_stock: '', track_stock: true }
+const PRODUCT_UNITS = ['pièce', 'kg', 'litre', 'sac', 'carton', 'mètre']
+const SERVICE_UNITS = ['heure', 'jour', 'forfait', 'pièce', 'mètre']
+const unitsFor = (track) => (track ? PRODUCT_UNITS : SERVICE_UNITS)
+
+const EMPTY = { name: '', reference: '', category_id: '', unit: 'pièce', sale_price: '', purchase_price: '', min_stock: '', opening_stock: '', track_stock: true }
+const asInput = (value) => (Number(value) ? String(Number(value)) : '')
 
 /** Fiche produit : création et modification. Le stock lui-même ne se règle jamais ici (il vient des mouvements). */
-export default function ProductFormModal({ isOpen, onClose, onSaved, product, categories = [] }) {
+export default function ProductFormModal({ isOpen, onClose, onSaved, onCategoriesChanged, product, categories = [] }) {
   const [form, setForm] = useState(EMPTY)
+  const [otherUnit, setOtherUnit] = useState(false) // « Autre… » : l'unité se saisit librement
   const [photo, setPhoto] = useState(null)          // nouveau fichier choisi
   const [removePhoto, setRemovePhoto] = useState(false)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [limitReached, setLimitReached] = useState(false)
   const fileRef = useRef(null)
   const editing = !!product
 
   useEffect(() => {
     if (!isOpen) return
-    setError(''); setPhoto(null); setRemovePhoto(false)
-    setForm(product ? {
+    const next = product ? {
+      ...EMPTY,
       name: product.name || '', reference: product.reference || '', category_id: product.category_id || '',
-      unit: product.unit || 'pièce', sale_price: product.sale_price ?? '', purchase_price: product.purchase_price ?? '',
-      min_stock: product.min_stock ?? '', track_stock: !!product.track_stock,
-    } : EMPTY)
+      unit: product.unit || 'pièce', sale_price: asInput(product.sale_price), purchase_price: asInput(product.purchase_price),
+      min_stock: asInput(product.min_stock), track_stock: !!product.track_stock,
+    } : EMPTY
+    setForm(next)
+    setOtherUnit(!unitsFor(next.track_stock).includes(next.unit))
+    setError(''); setLimitReached(false); setPhoto(null); setRemovePhoto(false); setSaving(false); setCategoriesOpen(false)
   }, [isOpen, product])
 
+  const filePreview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo])
+  useEffect(() => () => { if (filePreview) URL.revokeObjectURL(filePreview) }, [filePreview])
+  const previewUrl = filePreview || (!removePhoto ? product?.photo_url : null)
+
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
-  const previewUrl = photo ? URL.createObjectURL(photo) : (!removePhoto ? product?.photo_url : null)
+
+  // L'unité habituelle change avec le type (un service se vend à l'heure, au forfait…)
+  const setType = (track) => setForm((f) => {
+    if (f.track_stock === track) return f
+    const units = unitsFor(track)
+    return { ...f, track_stock: track, unit: otherUnit || units.includes(f.unit) ? f.unit : units[0] }
+  })
+
+  const sale = parseNumber(form.sale_price) || 0
+  const cost = parseNumber(form.purchase_price) || 0
+  const margin = sale > 0 && cost > 0 ? sale - cost : null
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!form.name.trim()) { setError('Le nom du produit est obligatoire.'); return }
-    setSaving(true); setError('')
+    if (!form.name.trim()) { setError('Le nom est obligatoire.'); return }
+    const numbers = [form.sale_price, form.purchase_price, form.min_stock, form.opening_stock]
+    if (numbers.some((v) => v !== '' && !(parseNumber(v) >= 0))) { setError('Les prix et les quantités doivent être des nombres positifs.'); return }
+    setSaving(true); setError(''); setLimitReached(false)
     const data = {
       name: form.name.trim(),
       reference: form.reference.trim() || null,
       category_id: form.category_id || null,
       unit: form.unit.trim() || 'pièce',
-      sale_price: form.sale_price === '' ? 0 : form.sale_price,
-      purchase_price: form.purchase_price === '' ? 0 : form.purchase_price,
+      sale_price: sale,
+      purchase_price: cost,
       track_stock: form.track_stock,
-      min_stock: form.track_stock ? (form.min_stock === '' ? 0 : form.min_stock) : 0,
+      min_stock: form.track_stock ? (parseNumber(form.min_stock) || 0) : 0,
     }
     if (photo) data.photo = photo
     else if (removePhoto) data.remove_photo = true
+
     try {
       const res = editing ? await productService.update(product.id, data) : await productService.create(data)
+      let saved = res.data.product
+      // Stock de départ : première entrée du produit tout juste créé
+      const opening = parseNumber(form.opening_stock) || 0
+      if (!editing && form.track_stock && opening > 0) {
+        try {
+          saved = (await productService.addMovement(saved.id, { type: 'in', quantity: opening, reason: 'opening' })).data.product
+        } catch (err) {
+          // Le produit existe : on le dit, et le stock se saisira depuis sa fiche
+          toast.error(`Produit créé, mais le stock de départ n'a pas été enregistré : ${apiError(err)}`, { duration: 8000 })
+        }
+      }
       toast.success(editing ? 'Produit modifié' : 'Produit créé')
-      onSaved?.(res.data.product)
+      onSaved?.(saved)
       onClose()
-    } catch (err) { setError(apiError(err)) }
-    finally { setSaving(false) }
+    } catch (err) {
+      setLimitReached(err?.response?.data?.code === 'product_limit_reached')
+      setError(apiError(err)); setSaving(false)
+    }
   }
 
+  const title = editing ? 'Modifier le produit' : 'Nouveau produit'
+
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={editing ? 'Modifier le produit' : 'Nouveau produit'} size="lg">
-      <form onSubmit={submit}>
-        <div style={{ display: 'flex', gap: 16, marginBottom: 16 }}>
-          <div style={{ flexShrink: 0 }}>
-            <div onClick={() => fileRef.current?.click()} title="Choisir une photo"
-              style={{ width: 96, height: 96, borderRadius: 14, border: '1px dashed #cfd8dc', background: '#f7f9fa', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', position: 'relative' }}>
-              {previewUrl ? <img src={previewUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <ImagePlus size={26} color="#90a4ae" />}
-            </div>
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { setPhoto(e.target.files?.[0] || null); setRemovePhoto(false) }} />
-            {previewUrl && (
-              <button type="button" onClick={() => { setPhoto(null); setRemovePhoto(true); if (fileRef.current) fileRef.current.value = '' }}
-                style={{ marginTop: 6, background: 'none', border: 'none', color: '#E53935', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: 0 }}>
-                <X size={12} /> Retirer la photo
+    <>
+      {/* Tant que la gestion des catégories est ouverte par-dessus, Échap ne ferme pas la fiche */}
+      <Modal isOpen={isOpen} onClose={categoriesOpen ? () => {} : onClose} title={title} size="lg">
+        <form onSubmit={submit} noValidate>
+          <div role="group" aria-label="Type" style={{ display: 'flex', background: '#E8EAED', borderRadius: 14, padding: 3, marginBottom: 16 }}>
+            {[[true, 'Produit'], [false, 'Service']].map(([track, text]) => (
+              <button key={text} type="button" onClick={() => setType(track)} aria-pressed={form.track_stock === track}
+                style={{ flex: 1, padding: '9px 0', border: 'none', borderRadius: 11, cursor: 'pointer', fontSize: 16, background: form.track_stock === track ? '#fff' : 'transparent', color: form.track_stock === track ? '#000' : '#666', fontWeight: form.track_stock === track ? 600 : 400 }}>
+                {text}
               </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 14 }}>
+            <button type="button" onClick={() => fileRef.current?.click()} title="Choisir une photo"
+              style={{ width: 92, height: 92, borderRadius: 28, border: 'none', background: '#E3F2FD', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', padding: 0 }}>
+              {previewUrl ? <img src={previewUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Camera size={30} color={PRIMARY} />}
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { setPhoto(e.target.files?.[0] || null); setRemovePhoto(false) }} />
+            <div style={{ display: 'flex', gap: 14, marginTop: 8 }}>
+              <button type="button" onClick={() => fileRef.current?.click()} style={linkButton(PRIMARY)}>{previewUrl ? 'Changer la photo' : 'Ajouter une photo'}</button>
+              {previewUrl && (
+                <button type="button" onClick={() => { setPhoto(null); setRemovePhoto(true); if (fileRef.current) fileRef.current.value = '' }} style={linkButton('#E53935')}>
+                  <X size={13} /> Retirer
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div style={block}>
+            <label style={label} htmlFor="product-name">{form.track_stock ? 'Nom du produit *' : 'Nom du service *'}</label>
+            <input id="product-name" style={field} value={form.name} maxLength={150} onChange={set('name')} autoFocus
+              placeholder={form.track_stock ? 'Ex. Sac de riz 25 kg' : 'Ex. Pose de carrelage'} />
+
+            <div style={{ ...twoColumns, marginTop: 12 }}>
+              <div>
+                <label style={label} htmlFor="product-reference">Référence</label>
+                <input id="product-reference" style={field} value={form.reference} maxLength={60} onChange={set('reference')} placeholder="Facultatif · ex. RIZ-25" />
+              </div>
+              <div>
+                <span style={label}>Catégorie</span>
+                <CustomSelect fontSize="16px" value={String(form.category_id || '')} onChange={(value) => setForm((f) => ({ ...f, category_id: value }))}
+                  options={[{ value: '', label: 'Aucune' }, ...categories.map((c) => ({ value: String(c.id), label: c.name }))]} />
+                <button type="button" onClick={() => setCategoriesOpen(true)} style={{ ...linkButton(PRIMARY), marginTop: 6 }}>+ Ajouter ou gérer les catégories</button>
+              </div>
+            </div>
+
+            <span style={{ ...label, marginTop: 12 }}>{form.track_stock ? 'Unité de vente' : 'Facturé par'}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {unitsFor(form.track_stock).map((u) => (
+                <Chip key={u} selected={!otherUnit && form.unit === u} onClick={() => { setOtherUnit(false); setForm((f) => ({ ...f, unit: u })) }}>{u}</Chip>
+              ))}
+              <Chip selected={otherUnit} onClick={() => { setOtherUnit(true); setForm((f) => ({ ...f, unit: unitsFor(f.track_stock).includes(f.unit) ? '' : f.unit })) }}>Autre…</Chip>
+            </div>
+            {otherUnit && <input style={{ ...field, marginTop: 10 }} value={form.unit} maxLength={30} onChange={set('unit')} placeholder="Ex. boîte, rouleau, lot" aria-label="Autre unité" />}
+          </div>
+
+          <div style={block}>
+            <div style={twoColumns}>
+              <div>
+                <label style={label} htmlFor="product-sale">Prix de vente</label>
+                <input id="product-sale" style={field} inputMode="decimal" value={form.sale_price} onChange={set('sale_price')} placeholder="0" />
+              </div>
+              <div>
+                <label style={label} htmlFor="product-cost">Prix d'achat</label>
+                <input id="product-cost" style={field} inputMode="decimal" value={form.purchase_price} onChange={set('purchase_price')} placeholder="0" />
+              </div>
+            </div>
+            {margin !== null && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 10, padding: '9px 12px', borderRadius: 10, background: margin < 0 ? '#FFEBEE' : '#E3F2FD', fontSize: 15, color: '#000' }}>
+                <span>{margin < 0 ? 'Vous vendez à perte' : 'Marge par unité'}</span>
+                <strong style={{ color: margin < 0 ? '#C62828' : '#000' }}>{fmtMoney(margin)} · {Math.round((margin / sale) * 100)} %</strong>
+              </div>
             )}
           </div>
-          <div style={{ flex: 1 }}>
-            <label style={label}>Nom du produit *</label>
-            <input style={field} value={form.name} maxLength={150} onChange={set('name')} placeholder="Ex. Sac de riz 25 kg" autoFocus />
-            <label style={{ ...label, marginTop: 12 }}>Référence</label>
-            <input style={field} value={form.reference} maxLength={60} onChange={set('reference')} placeholder="Ex. RIZ-25 (facultatif)" />
-          </div>
-        </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
-          <div>
-            <label style={label}>Catégorie</label>
-            <select style={field} value={form.category_id} onChange={set('category_id')}>
-              <option value="">Sans catégorie</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label style={label}>Unité</label>
-            <input style={field} list="stock-units" value={form.unit} maxLength={30} onChange={set('unit')} placeholder="pièce, kg, litre…" />
-            <datalist id="stock-units">{STOCK_UNITS.map((u) => <option key={u} value={u} />)}</datalist>
-          </div>
-          <div>
-            <label style={label}>Prix de vente</label>
-            <input style={field} type="number" min="0" step="any" inputMode="decimal" value={form.sale_price} onChange={set('sale_price')} placeholder="0" />
-          </div>
-          <div>
-            <label style={label}>Prix d'achat</label>
-            <input style={field} type="number" min="0" step="any" inputMode="decimal" value={form.purchase_price} onChange={set('purchase_price')} placeholder="0" />
-          </div>
-        </div>
+          {form.track_stock && (
+            <div style={block}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: '#000', marginBottom: 10 }}>Stock</div>
+              <div style={twoColumns}>
+                {!editing && (
+                  <div>
+                    <label style={label} htmlFor="product-opening">Stock de départ</label>
+                    <input id="product-opening" style={field} inputMode="decimal" value={form.opening_stock} onChange={set('opening_stock')} placeholder="0" />
+                    <p style={hint}>Enregistré comme première entrée de stock.</p>
+                  </div>
+                )}
+                <div>
+                  <label style={label} htmlFor="product-min">Seuil d'alerte</label>
+                  <input id="product-min" style={field} inputMode="decimal" value={form.min_stock} onChange={set('min_stock')} placeholder="0" />
+                  <p style={hint}>À ce niveau, le produit passe en « Stock faible ».</p>
+                </div>
+              </div>
+              {editing && <p style={hint}>La quantité en stock ne se modifie pas ici : elle évolue avec les entrées, sorties et ajustements.</p>}
+            </div>
+          )}
 
-        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '12px 14px', background: '#f4f8fd', borderRadius: 12, cursor: 'pointer', marginBottom: 14 }}>
-          <input type="checkbox" checked={form.track_stock} onChange={(e) => setForm((f) => ({ ...f, track_stock: e.target.checked }))} style={{ marginTop: 3 }} />
-          <span>
-            <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: '#111' }}>Suivre le stock de ce produit</span>
-            <span style={{ display: 'block', fontSize: 12, color: '#777', marginTop: 2 }}>Décochez pour un service ou une prestation : il se choisit dans un devis sans gérer de quantité.</span>
-          </span>
-        </label>
+          {error && (
+            <p role="alert" style={{ margin: '0 0 12px', fontSize: 15, color: '#E53935' }}>
+              {error}
+              {limitReached && <> <Link to="/subscription" style={{ color: PRIMARY, fontWeight: 600, textDecoration: 'underline' }}>Voir les offres</Link></>}
+            </p>
+          )}
 
-        {form.track_stock && (
-          <div style={{ marginBottom: 14, maxWidth: 260 }}>
-            <label style={label}>Seuil d'alerte (stock minimum)</label>
-            <input style={field} type="number" min="0" step="any" inputMode="decimal" value={form.min_stock} onChange={set('min_stock')} placeholder="0" />
-            <p style={{ margin: '6px 0 0', fontSize: 12, color: '#888' }}>Vous serez prévenu quand le stock descend à ce niveau.</p>
-          </div>
-        )}
-
-        {editing && form.track_stock && (
-          <p style={{ margin: '0 0 14px', fontSize: 12, color: '#888', background: '#fafafa', padding: '8px 12px', borderRadius: 10 }}>
-            La quantité en stock ne se modifie pas ici : elle évolue avec les entrées, sorties et ajustements.
-          </p>
-        )}
-
-        {error && <p style={{ margin: '0 0 12px', fontSize: 13, color: '#E53935' }}>{error}</p>}
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <button type="button" onClick={onClose} style={{ padding: '10px 18px', background: '#fff', border: '1px solid #e0e0e0', borderRadius: 10, fontSize: 14, cursor: 'pointer' }}>Annuler</button>
           <button type="submit" disabled={saving}
-            style={{ padding: '10px 22px', background: PRIMARY, color: '#fff', border: 'none', borderRadius: 10, fontSize: 14, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
-            {saving ? 'Enregistrement…' : (editing ? 'Enregistrer' : 'Créer le produit')}
+            style={{ width: '100%', padding: 14, background: PRIMARY, color: '#fff', border: 'none', borderRadius: 25, fontSize: 17, fontWeight: 600, cursor: 'pointer', opacity: saving ? 0.6 : 1 }}>
+            {saving ? 'Enregistrement…' : editing ? 'Enregistrer' : form.track_stock ? 'Créer le produit' : 'Créer le service'}
           </button>
-        </div>
-      </form>
-    </Modal>
+        </form>
+      </Modal>
+      {isOpen && (
+        <CategoriesModal isOpen={categoriesOpen} onClose={() => setCategoriesOpen(false)} canWrite onChanged={onCategoriesChanged} />
+      )}
+    </>
   )
 }
+
+const linkButton = (color) => ({ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 'none', padding: 0, color, fontSize: 15, fontWeight: 600, cursor: 'pointer' })

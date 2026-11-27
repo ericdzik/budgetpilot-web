@@ -182,7 +182,7 @@ function HistoryCard({ item, type, onRefresh, onSilentRefresh }) {
           else await api.delete(`/revenues/${item.id}`)
           toast.success('Supprimé')
           onRefresh()
-        } catch { toast.error('Erreur lors de la suppression') }
+        } catch (err) { toast.error(err.response?.data?.message || 'Erreur lors de la suppression') }
       }
     })
   }
@@ -252,7 +252,7 @@ function HistoryCard({ item, type, onRefresh, onSilentRefresh }) {
           // Célébration « Devis accepté » (et badges gagnés)
           showMilestones(data?.milestones)
           onRefresh()
-        } catch { toast.error('Erreur lors de la conversion') }
+        } catch (err) { toast.error(err.response?.data?.message || 'Erreur lors de la conversion') }
       }
     })
   }
@@ -262,7 +262,7 @@ function HistoryCard({ item, type, onRefresh, onSilentRefresh }) {
       await api.post(`/documents/${item.id}/duplicate`)
       toast.success('Document dupliqué')
       onRefresh()
-    } catch { toast.error('Erreur lors de la duplication') }
+    } catch (err) { toast.error(err.response?.data?.message || 'Erreur lors de la duplication') }
   }
 
   const handleMarkAsUnpaid = async () => {

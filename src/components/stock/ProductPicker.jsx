@@ -45,7 +45,7 @@ export default function ProductPicker({ onPick, linked, onUnlink }) {
   return (
     <div ref={box} style={{ position: 'relative', marginTop: 6 }}>
       {linked ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#E3F2FD', borderRadius: 8, fontSize: 12, color: '#1565C0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#E3F2FD', borderRadius: 8, fontSize: 14, color: '#1565C0' }}>
           <Package size={13} />
           <span style={{ flex: 1 }}>
             Produit du catalogue{linked.name ? ` : ${linked.name}` : ''}
@@ -56,7 +56,7 @@ export default function ProductPicker({ onPick, linked, onUnlink }) {
         </div>
       ) : (
         <button type="button" onClick={() => setOpen((o) => !o)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: PRIMARY, fontSize: 12, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: PRIMARY, fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
           <Package size={13} /> Choisir un produit du catalogue
         </button>
       )}
@@ -66,23 +66,23 @@ export default function ProductPicker({ onPick, linked, onUnlink }) {
           <div style={{ position: 'relative', padding: 8, borderBottom: '1px solid #f0f0f0' }}>
             <Search size={14} color="#aaa" style={{ position: 'absolute', left: 18, top: '50%', transform: 'translateY(-50%)' }} />
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou référence…"
-              style={{ width: '100%', padding: '8px 10px 8px 30px', borderRadius: 8, border: '1px solid #e0e0e0', fontSize: 13, outline: 'none', boxSizing: 'border-box' }} />
+              style={{ width: '100%', padding: '8px 10px 8px 30px', borderRadius: 8, border: '1px solid #e0e0e0', fontSize: 15, outline: 'none', boxSizing: 'border-box' }} />
           </div>
           <div style={{ maxHeight: 260, overflowY: 'auto' }}>
             {results === null || (loading && results.length === 0) ? (
-              <p style={{ padding: 14, margin: 0, fontSize: 13, color: '#999', textAlign: 'center' }}>Recherche…</p>
+              <p style={{ padding: 14, margin: 0, fontSize: 15, color: '#999', textAlign: 'center' }}>Recherche…</p>
             ) : results.length === 0 ? (
-              <p style={{ padding: 14, margin: 0, fontSize: 13, color: '#999', textAlign: 'center' }}>Aucun produit trouvé</p>
+              <p style={{ padding: 14, margin: 0, fontSize: 15, color: '#999', textAlign: 'center' }}>Aucun produit trouvé</p>
             ) : results.map((p) => (
               <button key={p.id} type="button" onClick={() => { onPick(p); setOpen(false); setQ('') }}
                 style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 10, padding: '9px 12px', background: 'none', border: 'none', borderBottom: '1px solid #f6f6f6', cursor: 'pointer', textAlign: 'left' }}
                 onMouseEnter={(e) => { e.currentTarget.style.background = '#f4f9ff' }} onMouseLeave={(e) => { e.currentTarget.style.background = 'none' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, fontWeight: 600, color: '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                  <div style={{ fontSize: 11, color: '#999' }}>{p.reference ? `${p.reference} · ` : ''}{fmtMoney(p.sale_price)} / {p.unit}</div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
+                  <div style={{ fontSize: 13, color: '#999' }}>{p.reference ? `${p.reference} · ` : ''}{fmtMoney(p.sale_price)} / {p.unit}</div>
                 </div>
                 {p.track_stock && (
-                  <span style={{ fontSize: 11, fontWeight: 700, color: p.is_out_of_stock ? '#E53935' : p.is_low_stock ? '#E65100' : '#2E7D32', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: p.is_out_of_stock ? '#E53935' : p.is_low_stock ? '#E65100' : '#2E7D32', whiteSpace: 'nowrap' }}>
                     {p.is_out_of_stock ? 'Rupture' : `${fmtQty(p.stock_quantity)} ${p.unit}`}
                   </span>
                 )}
