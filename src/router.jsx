@@ -35,6 +35,7 @@ import AdminBannersPage from './pages/admin/AdminBannersPage'
 import AdminSettingsPage from './pages/admin/AdminSettingsPage'
 import AdminPushPage from './pages/admin/AdminPushPage'
 import AdminReportPage from './pages/admin/AdminReportPage'
+import AdminActivationPage from './pages/admin/AdminActivationPage'
 
 // Pages App
 import DashboardPage from './pages/DashboardPage'
@@ -257,6 +258,7 @@ export const router = createBrowserRouter([
       { path: 'referrals/:id',     element: <AdminReferrerDetailPage /> },
       { path: 'banners',      element: <AdminBannersPage /> },
       { path: 'settings',     element: <AdminSettingsPage /> },
+      { path: 'activation',   element: <DevOnlyRoute><AdminActivationPage /></DevOnlyRoute> },
       { path: 'push',         element: <DevOnlyRoute><AdminPushPage /></DevOnlyRoute> },
       { path: 'report',       element: <DevOnlyRoute><AdminReportPage /></DevOnlyRoute> },
     ],
