@@ -44,6 +44,7 @@ import ExpenseFormPage from './pages/ExpenseFormPage'
 import RevenueFormPage from './pages/RevenueFormPage'
 import ClientsPage from './pages/ClientsPage'
 import StockPage from './pages/StockPage'
+import StockHistoryPage from './pages/StockHistoryPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ClientDetailPage from './pages/ClientDetailPage'
 import ExpensesPage from './pages/ExpensesPage'
@@ -180,6 +181,7 @@ export const router = createBrowserRouter([
       { path: 'documents/:id/edit', element: <DocumentFormPage /> },
       { path: 'clients', element: <ClientsPage /> },
       { path: 'stock', element: <StockPage /> },
+      { path: 'stock/history', element: <StockHistoryPage /> },
       { path: 'stock/:id', element: <ProductDetailPage /> },
       { path: 'clients/:id', element: <ClientDetailPage /> },
       { path: 'expenses', element: <ExpensesPage /> },

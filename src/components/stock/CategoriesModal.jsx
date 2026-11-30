@@ -3,6 +3,7 @@ import { Pencil, Trash2, Check, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Modal from '../ui/Modal'
 import Spinner from '../ui/Spinner'
+import ConfirmDialog from '../ui/ConfirmDialog'
 import { productService, apiError } from '../../services/productService'
 
 const PRIMARY = '#1E88E5'
@@ -16,6 +17,7 @@ export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }
   const [editingId, setEditingId] = useState(null)
   const [editName, setEditName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [toDelete, setToDelete] = useState(null)
 
   const load = async () => {
     setLoading(true)
@@ -81,7 +83,7 @@ export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }
                   <span style={{ fontSize: 14, color: '#999' }}>{c.products_count} produit{c.products_count > 1 ? 's' : ''}</span>
                   {canWrite && <button onClick={() => { setEditingId(c.id); setEditName(c.name) }} title="Renommer" style={iconBtn(PRIMARY)}><Pencil size={15} /></button>}
                   {canWrite && (
-                    <button onClick={() => run(() => productService.removeCategory(c.id), 'Catégorie supprimée')} title="Supprimer" style={iconBtn('#E53935')}><Trash2 size={15} /></button>
+                    <button onClick={() => setToDelete(c)} disabled={busy} title="Supprimer" style={iconBtn('#E53935')}><Trash2 size={15} /></button>
                   )}
                 </>
               )}
@@ -89,6 +91,16 @@ export default function CategoriesModal({ isOpen, onClose, onChanged, canWrite }
           ))}
         </div>
       )}
+      <ConfirmDialog
+        open={!!toDelete}
+        icon="delete"
+        title="Supprimer la catégorie ?"
+        message={toDelete ? `« ${toDelete.name} » sera supprimée. Ses produits restent dans le catalogue, sans catégorie.` : ''}
+        confirmLabel="Supprimer"
+        confirmColor="#E53935"
+        onCancel={() => setToDelete(null)}
+        onConfirm={() => { const { id } = toDelete; setToDelete(null); run(() => productService.removeCategory(id), 'Catégorie supprimée') }}
+      />
     </Modal>
   )
 }

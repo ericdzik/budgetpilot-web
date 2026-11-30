@@ -10,7 +10,7 @@ const PRIMARY = '#1E88E5'
  * `onPick(product)` remplit la ligne (description, unité, prix). La ligne libre reste possible :
  * ce sélecteur est une aide, jamais une obligation.
  */
-export default function ProductPicker({ onPick, linked, onUnlink }) {
+export default function ProductPicker({ onPick, linked, onUnlink, purchase = false, canUnlink = true }) {
   const can = useCan()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
@@ -24,13 +24,15 @@ export default function ProductPicker({ onPick, linked, onUnlink }) {
     const t = setTimeout(async () => {
       setLoading(true)
       try {
-        const res = await productService.list({ q: q || undefined, per_page: 8 })
-        setResults(res.data.data || [])
+        // Pour un achat, seuls les produits suivis en stock ont un sens
+        const res = await productService.list({ q: q || undefined, per_page: purchase ? 50 : 8 })
+        const list = res.data.data || []
+        setResults(purchase ? list.filter((p) => p.track_stock) : list)
       } catch { setUnavailable(true); setOpen(false) }
       finally { setLoading(false) }
     }, 200)
     return () => clearTimeout(t)
-  }, [q, open])
+  }, [q, open, purchase])
 
   useEffect(() => {
     if (!open) return
@@ -48,16 +50,18 @@ export default function ProductPicker({ onPick, linked, onUnlink }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: '#E3F2FD', borderRadius: 8, fontSize: 14, color: '#1565C0' }}>
           <Package size={13} />
           <span style={{ flex: 1 }}>
-            Produit du catalogue{linked.name ? ` : ${linked.name}` : ''}
+            {purchase ? 'Entre en stock' : 'Produit du catalogue'}{linked.name ? ` : ${linked.name}` : ''}
             {linked.track_stock && linked.stock_quantity != null && <> — stock : <b>{fmtQty(linked.stock_quantity)}</b> {linked.unit}</>}
           </span>
-          <button type="button" onClick={onUnlink} title="Retirer le lien avec le produit"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1565C0', display: 'flex', padding: 0 }}><X size={14} /></button>
+          {canUnlink && (
+            <button type="button" onClick={onUnlink} title="Retirer le lien avec le produit"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#1565C0', display: 'flex', padding: 0 }}><X size={14} /></button>
+          )}
         </div>
       ) : (
         <button type="button" onClick={() => setOpen((o) => !o)}
           style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: PRIMARY, fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
-          <Package size={13} /> Choisir un produit du catalogue
+          <Package size={13} /> {purchase ? 'Ajouter au stock : choisir un produit' : 'Choisir un produit du catalogue'}
         </button>
       )}
 
@@ -79,7 +83,7 @@ export default function ProductPicker({ onPick, linked, onUnlink }) {
                 onMouseEnter={(e) => { e.currentTarget.style.background = '#f4f9ff' }} onMouseLeave={(e) => { e.currentTarget.style.background = 'none' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 600, color: '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                  <div style={{ fontSize: 13, color: '#999' }}>{p.reference ? `${p.reference} · ` : ''}{fmtMoney(p.sale_price)} / {p.unit}</div>
+                  <div style={{ fontSize: 13, color: '#999' }}>{p.reference ? `${p.reference} · ` : ''}{purchase ? `achat ${fmtMoney(p.purchase_price)}` : fmtMoney(p.sale_price)} / {p.unit}</div>
                 </div>
                 {p.track_stock && (
                   <span style={{ fontSize: 13, fontWeight: 700, color: p.is_out_of_stock ? '#E53935' : p.is_low_stock ? '#E65100' : '#2E7D32', whiteSpace: 'nowrap' }}>

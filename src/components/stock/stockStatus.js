@@ -1,5 +1,5 @@
 /** État d'un produit dans le stock, avec ses couleurs : partagé par la liste et la fiche produit. */
-const STATUS = {
+export const STATUS = {
   ok: { label: 'En stock', color: '#2E7D32', tint: '#E8F5E9' },
   low: { label: 'Stock faible', color: '#E65100', tint: '#FFF3E0' },
   out: { label: 'Rupture', color: '#C62828', tint: '#FFEBEE' },

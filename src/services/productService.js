@@ -24,6 +24,9 @@ export const productService = {
   // Synthèse du catalogue actif : valeur du stock, ruptures et stocks faibles
   summary: () => api.get('/products/summary'),
 
+  // Historique de toute l'entreprise : product_id, type, user_id, from, to, page
+  history: (params = {}) => api.get('/stock/movements', { params }),
+
   movements: (id, params = {}) => api.get(`/products/${id}/movements`, { params }),
 
   // { type: 'in' | 'out' | 'adjustment', quantity | counted_quantity, reason, unit_cost, note }

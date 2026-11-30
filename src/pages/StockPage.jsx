@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, Package, Wrench, Tags, ChevronRight } from 'lucide-react'
+import { Plus, Search, Package, Wrench, Tags, ChevronRight, History } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Header from '../components/layout/Header'
 import Button from '../components/ui/Button'
@@ -13,6 +13,7 @@ import stockStatus from '../components/stock/stockStatus'
 import PAGE_MIN_HEIGHT from '../components/stock/pageHeight'
 import { productService, fmtQty, fmtMoney, apiError } from '../services/productService'
 import useCan from '../hooks/useCan'
+import useMediaQuery from '../hooks/useMediaQuery'
 
 const PRIMARY = '#1E88E5'
 const BG_PAGE = '#f4f6f8'
@@ -45,6 +46,7 @@ function SummaryTile({ label, value, onClick, active }) {
 export default function StockPage() {
   const can = useCan()
   const canWrite = can('products.write')
+  const narrow = useMediaQuery('(max-width: 600px)')
   const navigate = useNavigate()
   // Le filtre est dans l'adresse : on le retrouve en revenant d'une fiche produit
   const [searchParams, setSearchParams] = useSearchParams()
@@ -114,9 +116,13 @@ export default function StockPage() {
         subtitle={summary ? `${summary.products_count} produit${summary.products_count > 1 ? 's' : ''}` : ''}
         actions={
           <>
-            <button onClick={() => setCategoriesOpen(true)}
+            <Link to="/stock/history" aria-label="Historique des mouvements"
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, textDecoration: 'none' }}>
+              <History size={16} /> {!narrow && 'Historique'}
+            </Link>
+            <button onClick={() => setCategoriesOpen(true)} aria-label="Catégories"
               style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
-              <Tags size={16} /> Catégories
+              <Tags size={16} /> {!narrow && 'Catégories'}
             </button>
             {canWrite && (
               <button onClick={openCreate}

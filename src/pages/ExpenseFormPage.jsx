@@ -6,6 +6,8 @@ import api from '../config/api'
 import { EXPENSE_CATEGORIES } from '../config/constants'
 import useCurrencyStore, { ALL_CURRENCIES, formatAmount } from '../store/currencyStore'
 import UserBadge from '../components/ui/UserBadge'
+import ProductPicker from '../components/stock/ProductPicker'
+import useCan from '../hooks/useCan'
 import FloatInput from '../components/ui/FloatInput'
 import PhoneInputField from '../components/ui/PhoneInputField'
 import CustomSelect from '../components/ui/CustomSelect'
@@ -40,6 +42,7 @@ function newItem() {
     quantity: '',
     unit_price: '',
     total_price: 0,
+    product_id: null, // produit du catalogue acheté : la quantité entre en stock
     _manualFields: [],
   }
 }
@@ -52,6 +55,7 @@ export default function ExpenseFormPage() {
   const isEditing = !!id
   const pageTitle = isEditing ? 'Modifier la dépense' : 'Créer une nouvelle dépense'
   const { activeCurrency } = useCurrencyStore()
+  const canMoveStock = useCan()('stock.move')
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -136,6 +140,19 @@ export default function ExpenseFormPage() {
       return updated
     }))
   }
+  // Le coût du catalogue est dans la devise de l'entreprise : on ne le recopie pas dans une autre devise
+  const pickProduct = (itemId, product) => setItems((prev) => prev.map((it) => {
+    if (it.id !== itemId) return it
+    const quantity = Number(it.quantity) || 1
+    const cost = expCurrency === activeCurrency ? Number(product.purchase_price) || 0 : 0
+    return {
+      ...it, product_id: product.id, _product: product, description: product.name, quantity,
+      ...(cost > 0 ? { unit_price: cost, total_price: quantity * cost, _manualFields: ['qty', 'price'] } : {}),
+    }
+  }))
+  const unlinkProduct = (itemId) =>
+    setItems((prev) => prev.map((it) => it.id === itemId ? { ...it, product_id: null, _product: null } : it))
+
   const removeItem = (itemId) =>
     setItems((prev) => prev.filter((it) => it.id !== itemId))
   const addItem = () => setItems((prev) => [...prev, newItem()])
@@ -228,6 +245,8 @@ export default function ExpenseFormPage() {
             quantity: qty,
             unit_price: price,
             total_price: qty * price,
+            product_id: it.product_id ?? null,
+            _product: it.product ?? null,
             _manualFields: ['qty', 'price'],
           }
         }))
@@ -282,6 +301,8 @@ export default function ExpenseFormPage() {
         supplier_registration: clientNif.trim() || null,
         supplier_sector:  clientSector || null,
         items: items.map((it) => ({
+          // Toujours envoyé, même vide : le serveur sait ainsi que la ligne n'est plus liée
+          product_id:  it.product_id ?? null,
           description: it.description.trim(),
           category:    it.category,
           quantity:    Number(it.quantity) || 1,
@@ -459,6 +480,12 @@ export default function ExpenseFormPage() {
                     onChange={(e) => updateItem(it.id, 'description', e.target.value)}
                     style={inputStyle}
                   />
+                  {(canMoveStock || it.product_id) && (
+                    <ProductPicker purchase canUnlink={canMoveStock}
+                      linked={it.product_id ? (it._product || {}) : null}
+                      onPick={(product) => pickProduct(it.id, product)}
+                      onUnlink={() => unlinkProduct(it.id)} />
+                  )}
                 </div>
                 <div>
                   <label style={labelStyle}>Catégorie</label>

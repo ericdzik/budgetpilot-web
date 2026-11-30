@@ -81,7 +81,7 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
           <>
             <label style={label} htmlFor="movement-cost">Prix d'achat unitaire (facultatif)</label>
             <input id="movement-cost" style={field} inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(e.target.value)} />
-            <p style={hint}>S'il est renseigné, il devient le prix d'achat du produit.</p>
+            <p style={hint}>S'il est renseigné, il met à jour le coût d'achat moyen du produit.</p>
           </>
         )}
 
