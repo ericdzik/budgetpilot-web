@@ -5,7 +5,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import api from '../config/api'
 import useAuthStore from '../store/authStore'
 import ProductPicker from '../components/stock/ProductPicker'
-import { documentUnit, fmtQty } from '../services/productService'
+import { documentUnit, fmtQty, productService } from '../services/productService'
 import useCelebrationStore from '../store/celebrationStore'
 import useCurrencyStore, { ALL_CURRENCIES, formatAmount } from '../store/currencyStore'
 import UserBadge from '../components/ui/UserBadge'
@@ -18,6 +18,12 @@ const CURRENCY_OPTIONS = ALL_CURRENCIES.map(c => ({ value: c.code, label: `${c.c
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const CATEGORIES = ['Produits/Services', "Main d'oeuvre", 'Transport', 'Autres']
+// La catégorie venue d'un produit ne reste pas quand la ligne s'en détache ; un choix fait à la main, si
+const withoutProductCategory = (item) =>
+  (item._product?.category?.name && item.category === item._product.category.name ? CATEGORIES[0] : item.category)
+// Liste proposée : les catégories de base, puis celles du catalogue, et la valeur actuelle
+const categoryOptions = (category, catalog) =>
+  [...new Set([...CATEGORIES, ...catalog, ...(category ? [category] : [])])].map((c) => ({ value: c, label: c }))
 const UNITS = ['unité', 'g', 'kg', 'T', 'ml', 'L', 'm', 'km', 'cm', 'm²', 'm³', '°C', 'h']
 const PAYMENT_METHODS = ['Espèces', 'Virement', 'Chèque', 'Carte bancaire', 'Mobile Money']
 const SECTORS = [
@@ -85,6 +91,14 @@ export default function DocumentFormPage() {
   const [clientAddress, setClientAddress] = useState('')
   const [clientSector, setClientSector] = useState('')
   const [selectedClient, setSelectedClient] = useState(null) // { id, name, ... }
+  // Catégories du catalogue de produits (absentes sans accès au catalogue : les choix de base suffisent)
+  const [catalogCategories, setCatalogCategories] = useState([])
+  useEffect(() => {
+    productService.categories()
+      .then((res) => setCatalogCategories((res.data.categories || []).map((c) => c.name)))
+      .catch(() => {})
+  }, [])
+
   const [suggestions, setSuggestions] = useState([])
   const [showSuggestions, setShowSuggestions] = useState(false)
   const suggestionsRef = useRef(null)
@@ -355,11 +369,12 @@ export default function DocumentFormPage() {
     const price = Number(product.sale_price) || 0
     return {
       ...it, product_id: product.id, _product: product, description: product.name,
+      category: product.category?.name || withoutProductCategory(it),
       unit: documentUnit(product.unit), forfait: false, quantity: qty, unit_price: price, total_price: qty * price,
       _manualFields: ['qty', 'price'],
     }
   }))
-  const unlinkProduct = (itemId) => setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, product_id: null, _product: null } : it)))
+  const unlinkProduct = (itemId) => setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, product_id: null, _product: null, category: withoutProductCategory(it) } : it)))
 
   const addItem = () => setItems((prev) => [...prev, newItem()])
 
@@ -697,7 +712,7 @@ export default function DocumentFormPage() {
                   <CustomSelect
                     value={it.category}
                     onChange={(val) => updateItem(it.id, 'category', val)}
-                    options={CATEGORIES.map(c => ({ value: c, label: c }))}
+                    options={categoryOptions(it.category, catalogCategories)}
                   />
                 </div>
                 <div>

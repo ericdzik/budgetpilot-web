@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Award, Package, Users } from 'lucide-react'
+import { Award, Users } from 'lucide-react'
 import CompanySwitcher from '../company/CompanySwitcher'
 import useCompanyStore, { useActiveCompany } from '../../store/companyStore'
 import useCan from '../../hooks/useCan'
@@ -42,6 +42,23 @@ function BuildingIcon({ size = 20, color = '#808080', style }) {
         <path d="M9 22V18.25" />
         <path d="M9 10.5C9.82843 10.5 10.5 9.82843 10.5 9C10.5 8.17157 9.82843 7.5 9 7.5C8.17157 7.5 7.5 8.17157 7.5 9C7.5 9.82843 8.17157 10.5 9 10.5Z" />
       </g>
+    </svg>
+  )
+}
+
+/** Colis du « Stock », même dessin que l'application mobile, en gris comme le menu ; en clair sur la pastille bleue active. */
+function StockIcon({ size = 20, color, style }) {
+  const active = color === '#fff'
+  const [left, right, top, detail] = active
+    ? ['#E3F2FD', '#BBDEFB', '#fff', '#1E88E5']
+    : ['#808080', '#6b6b6b', '#b4b4b4', '#f4f6f8']
+  return (
+    <svg width={size} height={size} viewBox="1 1 22 22" style={style} aria-hidden="true">
+      <path d="M3 7.2 12 12.2V22L3 17z" fill={left} stroke={left} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M21 7.2 12 12.2V22L21 17z" fill={right} stroke={right} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M12 2.2 21 7.2 12 12.2 3 7.2z" fill={top} stroke={top} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M6.4 5.3 8.9 3.9 17.9 8.9V12.9L16.65 12.5 15.4 14.3V10.3z" fill={detail} />
+      <path d="M5 13.9 8.6 15.9M5 16.6 7.2 17.8" stroke={detail} strokeWidth="1.3" strokeLinecap="round" fill="none" />
     </svg>
   )
 }
@@ -187,7 +204,7 @@ export default function Sidebar({ drawer = false, open = false }) {
         {/* ICONE_clients = Mes clients */}
         <NavItem to="/clients"      svgSrc="/ICONE_clients.svg"  label="Mes clients" />
         {/* Catalogue de produits et stock */}
-        {can('products.view') && <NavItem to="/stock" Icon={Package} label="Stock" />}
+        {can('products.view') && <NavItem to="/stock" Icon={StockIcon} label="Stock" />}
         {/* Badges et notifications reçues */}
         <NavItem to="/progress"     Icon={Award}                 label="Mes progrès" />
         {/* Équipe de l'entreprise active : dirigeant et responsable */}
