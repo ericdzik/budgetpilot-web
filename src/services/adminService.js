@@ -55,4 +55,14 @@ export const adminService = {
   previewPush:       (target) => api.post('/admin/push/preview', target, adminHeaders()),
   sendPush:          (data)   => api.post('/admin/push', data, adminHeaders()),
   cancelPush:        (id)     => api.post(`/admin/push/${id}/cancel`, {}, adminHeaders()),
+
+  // ── Paiements (dev) ───────────────────────────────────────────────────────
+  getPaymentsAccess: (params = {}) =>
+    api.get('/admin/payments-access', { ...adminHeaders(), params }),
+
+  togglePaymentAccess: (id) =>
+    api.patch(`/admin/payments-access/${id}`, {}, adminHeaders()),
+
+  bulkPaymentAccess: (ids, paymentsEnabled) =>
+    api.post('/admin/payments-access/bulk', { ids, payments_enabled: paymentsEnabled }, adminHeaders()),
 }
