@@ -471,7 +471,6 @@ export default function AdminUsersPage() {
                 { label: 'Entreprises', key: null },
                 { label: 'Dernière activité', key: 'last_activity_at' },
                 { label: 'Risque churn', key: null },
-                { label: '', key: null },
               ].map(({ label, key }) => (
                 <th key={label} onClick={key ? () => handleSort(key) : undefined} onDoubleClick={key ? (e) => { e.preventDefault(); handleSortRemove(key) } : undefined} title={key ? 'Clic : trier · Double-clic : retirer du tri' : undefined} style={{
                   padding: '12px 16px', textAlign: 'left',
@@ -504,7 +503,8 @@ export default function AdminUsersPage() {
               users.map((u) => (
                 <tr
                   key={u.id}
-                  style={{ borderBottom: '1px solid #f5f5f5', transition: 'background 0.1s' }}
+                  onClick={() => navigate(`/admin/users/${u.id}`)}
+                  style={{ borderBottom: '1px solid #f5f5f5', transition: 'background 0.1s', cursor: 'pointer' }}
                   onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#fafbfc' }}
                   onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
                 >
@@ -550,24 +550,6 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td style={{ padding: '14px 16px' }}><ChurnBadge risk={u.churn_risk} /></td>
-                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
-                    <button
-                      onClick={() => navigate(`/admin/users/${u.id}`)}
-                      style={{
-                        padding: '6px 14px',
-                        backgroundColor: '#1E88E510',
-                        color: '#1E88E5',
-                        border: 'none',
-                        borderRadius: '20px',
-                        fontSize: '12px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      Voir
-                    </button>
-                  </td>
                 </tr>
               ))
             )}
