@@ -456,8 +456,9 @@ export default function AdminUsersPage() {
         borderRadius: '14px',
         boxShadow: '0 1px 4px rgba(0,0,0,0.06)',
         overflow: 'hidden',
+        overflowX: 'auto',
       }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
+        <table style={{ width: '100%', minWidth: '900px', borderCollapse: 'collapse', fontSize: '14px' }}>
           <thead>
             <tr style={{ backgroundColor: '#f8f9fb' }}>
               {[
@@ -549,7 +550,7 @@ export default function AdminUsersPage() {
                     )}
                   </td>
                   <td style={{ padding: '14px 16px' }}><ChurnBadge risk={u.churn_risk} /></td>
-                  <td style={{ padding: '14px 16px' }}>
+                  <td style={{ padding: '14px 16px', whiteSpace: 'nowrap' }}>
                     <button
                       onClick={() => navigate(`/admin/users/${u.id}`)}
                       style={{
@@ -561,6 +562,7 @@ export default function AdminUsersPage() {
                         fontSize: '12px',
                         fontWeight: '600',
                         cursor: 'pointer',
+                        whiteSpace: 'nowrap',
                       }}
                     >
                       Voir
