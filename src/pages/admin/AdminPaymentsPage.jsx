@@ -59,13 +59,17 @@ export default function AdminPaymentsPage() {
 
   const [filterEnabled, setFilterEnabled] = useState('all') // 'all' | 'true' | 'false'
   const [filterSuspect, setFilterSuspect] = useState('all') // 'all' | 'true' | 'false'
+  const [dateFrom, setDateFrom]           = useState('')    // 'YYYY-MM-DD'
+  const [dateTo, setDateTo]               = useState('')    // 'YYYY-MM-DD'
   const [enabledOpen, setEnabledOpen]     = useState(false)
   const [suspectOpen, setSuspectOpen]     = useState(false)
   const enabledRef = useRef(null)
   const suspectRef = useRef(null)
 
   // Sélection multiple
-  const [selected, setSelected] = useState(new Set())
+  const [selected, setSelected]         = useState(new Set())
+  const [selectAllMode, setSelectAllMode] = useState(false) // true = tous les IDs filtrés sélectionnés
+  const [loadingIds, setLoadingIds]     = useState(false)
 
   // Modale confirmation toggle individuel
   const [confirmToggle, setConfirmToggle] = useState({ open: false, userId: null, userName: '', currentValue: false })
@@ -101,6 +105,8 @@ export default function AdminPaymentsPage() {
         search: search || undefined,
         payments_enabled: filterEnabled !== 'all' ? filterEnabled : undefined,
         is_suspect: filterSuspect !== 'all' ? filterSuspect : undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
         page,
         per_page: 20,
       })
@@ -115,7 +121,7 @@ export default function AdminPaymentsPage() {
     } finally {
       setLoading(false)
     }
-  }, [search, filterEnabled, filterSuspect, page])
+  }, [search, filterEnabled, filterSuspect, dateFrom, dateTo, page])
 
   useEffect(() => { fetchUsers() }, [fetchUsers])
 
@@ -126,6 +132,12 @@ export default function AdminPaymentsPage() {
     const t = setTimeout(() => setPage(1), 300)
     return () => clearTimeout(t)
   }, [search])
+
+  // Réinitialiser la sélection quand les filtres changent
+  useEffect(() => {
+    setSelected(new Set())
+    setSelectAllMode(false)
+  }, [search, filterEnabled, filterSuspect, dateFrom, dateTo])
 
   // ── Toggle individuel ────────────────────────────────────────────────────────
   const handleToggleConfirm = async () => {
@@ -154,6 +166,7 @@ export default function AdminPaymentsPage() {
 
   // ── Sélection ─────────────────────────────────────────────────────────────────
   const toggleSelect = (id) => {
+    setSelectAllMode(false)
     setSelected((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id); else next.add(id)
@@ -161,11 +174,35 @@ export default function AdminPaymentsPage() {
     })
   }
 
-  const toggleSelectAll = () => {
-    if (selected.size === users.length) {
+  // Clic sur la checkbox d'en-tête : sélectionne la page courante
+  const toggleSelectPage = () => {
+    if (selected.size === users.length && !selectAllMode) {
       setSelected(new Set())
+      setSelectAllMode(false)
     } else {
       setSelected(new Set(users.map((u) => u.id)))
+      setSelectAllMode(false)
+    }
+  }
+
+  // Bouton "Sélectionner tous les X comptes" : appel API /ids
+  const handleSelectAll = async () => {
+    setLoadingIds(true)
+    try {
+      const r = await adminService.getPaymentsAccessIds({
+        search: search || undefined,
+        payments_enabled: filterEnabled !== 'all' ? filterEnabled : undefined,
+        is_suspect: filterSuspect !== 'all' ? filterSuspect : undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
+      })
+      setSelected(new Set(r.data.ids))
+      setSelectAllMode(true)
+      toast.success(`${r.data.total} comptes sélectionnés`)
+    } catch {
+      toast.error('Erreur lors de la sélection')
+    } finally {
+      setLoadingIds(false)
     }
   }
 
@@ -330,6 +367,51 @@ export default function AdminPaymentsPage() {
             </div>
           )}
         </div>
+
+        {/* Filtres date d'inscription */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '13px', color: '#888', whiteSpace: 'nowrap' }}>Inscrit du</span>
+          <input
+            type="date"
+            value={dateFrom}
+            onChange={(e) => { setDateFrom(e.target.value); setPage(1) }}
+            style={{
+              padding: '8px 12px',
+              border: dateFrom ? '1.5px solid #1E88E5' : '1.5px solid #e0e0e0',
+              borderRadius: '10px', fontSize: '13px',
+              color: dateFrom ? '#1E88E5' : '#333',
+              backgroundColor: dateFrom ? '#E3F2FD' : '#fff',
+              outline: 'none', cursor: 'pointer',
+            }}
+          />
+          <span style={{ fontSize: '13px', color: '#888' }}>au</span>
+          <input
+            type="date"
+            value={dateTo}
+            onChange={(e) => { setDateTo(e.target.value); setPage(1) }}
+            style={{
+              padding: '8px 12px',
+              border: dateTo ? '1.5px solid #1E88E5' : '1.5px solid #e0e0e0',
+              borderRadius: '10px', fontSize: '13px',
+              color: dateTo ? '#1E88E5' : '#333',
+              backgroundColor: dateTo ? '#E3F2FD' : '#fff',
+              outline: 'none', cursor: 'pointer',
+            }}
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              onClick={() => { setDateFrom(''); setDateTo(''); setPage(1) }}
+              style={{
+                padding: '6px 10px', borderRadius: '8px',
+                border: 'none', backgroundColor: '#FFEBEE',
+                color: '#FF1744', fontSize: '12px', fontWeight: '600',
+                cursor: 'pointer',
+              }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Barre d'action groupée */}
@@ -341,8 +423,26 @@ export default function AdminPaymentsPage() {
           flexWrap: 'wrap',
         }}>
           <span style={{ fontSize: '14px', color: '#1E88E5', fontWeight: '600' }}>
-            {selected.size} sélectionné(s)
+            {selectAllMode
+              ? `Tous les ${selected.size} comptes sélectionnés`
+              : `${selected.size} sélectionné(s) sur cette page`
+            }
           </span>
+          {/* Bouton "Sélectionner tout" si pas encore en mode total */}
+          {!selectAllMode && meta.total > users.length && (
+            <button
+              onClick={handleSelectAll}
+              disabled={loadingIds}
+              style={{
+                padding: '6px 14px', borderRadius: '20px',
+                border: '1.5px solid #1E88E5', backgroundColor: 'transparent',
+                color: '#1E88E5', fontSize: '13px', fontWeight: '600',
+                cursor: loadingIds ? 'wait' : 'pointer',
+              }}
+            >
+              {loadingIds ? 'Chargement...' : `Sélectionner les ${meta.total} comptes`}
+            </button>
+          )}
           <button
             onClick={() => setBulkConfirm({ open: true, value: true })}
             style={{
@@ -364,7 +464,7 @@ export default function AdminPaymentsPage() {
             Désactiver tout
           </button>
           <button
-            onClick={() => setSelected(new Set())}
+            onClick={() => { setSelected(new Set()); setSelectAllMode(false) }}
             style={{
               padding: '6px 14px', borderRadius: '20px',
               border: '1.5px solid #1E88E5', backgroundColor: 'transparent',
@@ -389,9 +489,10 @@ export default function AdminPaymentsPage() {
               <th style={{ padding: '12px 16px', width: '36px' }}>
                 <input
                   type="checkbox"
-                  checked={users.length > 0 && selected.size === users.length}
-                  onChange={toggleSelectAll}
+                  checked={users.length > 0 && selected.size >= users.length}
+                  onChange={toggleSelectPage}
                   style={{ cursor: 'pointer' }}
+                  title="Sélectionner la page"
                 />
               </th>
               {['Utilisateur', 'Pays', 'Inscrit le', 'Paiements', 'Suspect', 'Actions'].map((label) => (
