@@ -60,6 +60,9 @@ export const adminService = {
   getPaymentsAccess: (params = {}) =>
     api.get('/admin/payments-access', { ...adminHeaders(), params }),
 
+  getPaymentsAccessIds: (params = {}) =>
+    api.get('/admin/payments-access/ids', { ...adminHeaders(), params }),
+
   togglePaymentAccess: (id) =>
     api.patch(`/admin/payments-access/${id}`, {}, adminHeaders()),
 
