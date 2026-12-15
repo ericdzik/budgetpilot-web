@@ -38,6 +38,14 @@ export const productService = {
   // { type: 'in' | 'out' | 'adjustment', quantity | counted_quantity, reason, unit_cost, note }
   addMovement: (id, data) => api.post(`/products/${id}/movements`, data),
 
+  // Dépôts (magasin, réserve…) et transferts entre dépôts
+  locations: () => api.get('/stock/locations'),
+  createLocation: (name) => api.post('/stock/locations', { name }),
+  renameLocation: (id, name) => api.put(`/stock/locations/${id}`, { name }),
+  deleteLocation: (id) => api.delete(`/stock/locations/${id}`),
+  // { product_id, from_location_id, to_location_id, quantity, note }
+  transfer: (data) => api.post('/stock/transfers', data),
+
   create: (data) => api.post('/products', toFormData(data), multipart),
 
   // POST (et non PATCH) : Laravel ne lit pas un formulaire multipart envoyé en PATCH
@@ -69,7 +77,7 @@ export const STOCK_REASONS = {
 
 /** Libellé d'un mouvement : son motif, ou son type à défaut. « count » et « reversal » ne se choisissent pas. */
 export function movementLabel({ type, reason }) {
-  const found = [...STOCK_REASONS.in, ...STOCK_REASONS.out, ['count', 'Inventaire'], ['reversal', 'Annulation']].find(([code]) => code === reason)
+  const found = [...STOCK_REASONS.in, ...STOCK_REASONS.out, ['count', 'Inventaire'], ['reversal', 'Annulation'], ['transfer', 'Transfert']].find(([code]) => code === reason)
   if (found) return found[1]
   return type === 'in' ? 'Entrée' : type === 'out' ? 'Sortie' : 'Ajustement'
 }
