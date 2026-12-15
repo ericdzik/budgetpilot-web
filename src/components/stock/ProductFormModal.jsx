@@ -6,7 +6,8 @@ import Modal from '../ui/Modal'
 import CustomSelect from '../ui/CustomSelect'
 import Chip from './Chip'
 import CategoriesModal from './CategoriesModal'
-import { productService, parseNumber, fmtMoney, apiError } from '../../services/productService'
+import SupplierSelect from '../supplier/SupplierSelect'
+import { productService, parseNumber, fmtMoney, apiError, unitFor } from '../../services/productService'
 
 const PRIMARY = '#1E88E5'
 const field = { width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid #e0e0e0', background: '#fff', fontSize: 16, color: '#000', outline: 'none', boxSizing: 'border-box' }
@@ -19,12 +20,14 @@ const PRODUCT_UNITS = ['pièce', 'kg', 'litre', 'sac', 'carton', 'mètre']
 const SERVICE_UNITS = ['heure', 'jour', 'forfait', 'pièce', 'mètre']
 const unitsFor = (track) => (track ? PRODUCT_UNITS : SERVICE_UNITS)
 
-const EMPTY = { name: '', reference: '', category_id: '', unit: 'pièce', sale_price: '', purchase_price: '', min_stock: '', opening_stock: '', track_stock: true }
+const EMPTY = { name: '', reference: '', category_id: '', supplier_id: '', unit: 'pièce', sale_price: '', purchase_price: '', min_stock: '', opening_stock: '', track_stock: true }
+const NEW_UNIT = { id: null, name: '', factor: '', sale_price: '', purchase_price: '' }
 const asInput = (value) => (Number(value) ? String(Number(value)) : '')
 
 /** Fiche produit : création et modification. Le stock lui-même ne se règle jamais ici (il vient des mouvements). */
 export default function ProductFormModal({ isOpen, onClose, onSaved, onCategoriesChanged, product, categories = [] }) {
   const [form, setForm] = useState(EMPTY)
+  const [packs, setPacks] = useState([])           // conditionnements (carton de 24…)
   const [otherUnit, setOtherUnit] = useState(false) // « Autre… » : l'unité se saisit librement
   const [photo, setPhoto] = useState(null)          // nouveau fichier choisi
   const [removePhoto, setRemovePhoto] = useState(false)
@@ -39,11 +42,12 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
     if (!isOpen) return
     const next = product ? {
       ...EMPTY,
-      name: product.name || '', reference: product.reference || '', category_id: product.category_id || '',
+      name: product.name || '', reference: product.reference || '', category_id: product.category_id || '', supplier_id: product.supplier_id || '',
       unit: product.unit || 'pièce', sale_price: asInput(product.sale_price), purchase_price: asInput(product.purchase_price),
       min_stock: asInput(product.min_stock), track_stock: !!product.track_stock,
     } : EMPTY
     setForm(next)
+    setPacks((product?.units || []).map((u) => ({ id: u.id, name: u.name, factor: asInput(u.factor), sale_price: asInput(u.sale_price), purchase_price: asInput(u.purchase_price), is_used: !!u.is_used })))
     setOtherUnit(!unitsFor(next.track_stock).includes(next.unit))
     setError(''); setLimitReached(false); setPhoto(null); setRemovePhoto(false); setSaving(false); setCategoriesOpen(false)
   }, [isOpen, product])
@@ -69,12 +73,19 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
     e.preventDefault()
     if (!form.name.trim()) { setError('Le nom est obligatoire.'); return }
     const numbers = [form.sale_price, form.purchase_price, form.min_stock, form.opening_stock]
+    const packList = form.track_stock ? packs : []
+    for (const k of packList) {
+      if (!k.name.trim()) { setError('Donnez un nom à chaque conditionnement (carton, sac…).'); return }
+      if (!(parseNumber(k.factor) > 1)) { setError(`« ${k.name.trim()} » doit contenir plus d'une unité.`); return }
+      if ([k.sale_price, k.purchase_price].some((v) => v !== '' && !(parseNumber(v) >= 0))) { setError('Les prix doivent être des nombres positifs.'); return }
+    }
     if (numbers.some((v) => v !== '' && !(parseNumber(v) >= 0))) { setError('Les prix et les quantités doivent être des nombres positifs.'); return }
     setSaving(true); setError(''); setLimitReached(false)
     const data = {
       name: form.name.trim(),
       reference: form.reference.trim() || null,
       category_id: form.category_id || null,
+      supplier_id: form.supplier_id || null,
       unit: form.unit.trim() || 'pièce',
       sale_price: sale,
       purchase_price: cost,
@@ -87,6 +98,18 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
     try {
       const res = editing ? await productService.update(product.id, data) : await productService.create(data)
       let saved = res.data.product
+      // Conditionnements : la liste envoyée remplace celle du produit (rien à envoyer si aucun avant ni après)
+      const hadPacks = (product?.units || []).length > 0
+      if (form.track_stock && (packs.length > 0 || hadPacks)) {
+        try {
+          saved = (await productService.saveUnits(saved.id, packs.map((k) => ({
+            id: k.id, name: k.name.trim(), factor: parseNumber(k.factor),
+            sale_price: k.sale_price === '' ? null : parseNumber(k.sale_price), purchase_price: k.purchase_price === '' ? null : parseNumber(k.purchase_price),
+          })))).data.product
+        } catch (err) {
+          toast.error(`Produit enregistré, mais pas ses conditionnements : ${apiError(err)}`, { duration: 8000 })
+        }
+      }
       // Stock de départ : première entrée du produit tout juste créé
       const opening = parseNumber(form.opening_stock) || 0
       if (!editing && form.track_stock && opening > 0) {
@@ -156,6 +179,9 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
               </div>
             </div>
 
+            <span style={{ ...label, marginTop: 12 }}>Fournisseur (facultatif)</span>
+            <SupplierSelect value={form.supplier_id} current={product?.supplier} onPick={(s) => setForm((f) => ({ ...f, supplier_id: s?.id || '' }))} />
+
             <span style={{ ...label, marginTop: 12 }}>{form.track_stock ? 'Unité de vente' : 'Facturé par'}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {unitsFor(form.track_stock).map((u) => (
@@ -184,6 +210,44 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
               </div>
             )}
           </div>
+
+          {form.track_stock && (
+            <div style={block}>
+              <div style={{ fontSize: 17, fontWeight: 700, color: '#000', marginBottom: 4 }}>Conditionnements</div>
+              <p style={{ ...hint, margin: '0 0 10px' }}>Achetez ou vendez en carton, en sac… Le stock reste compté en « {form.unit || 'pièce'} ». Exemple : 2 cartons de 24 {unitFor(24, form.unit || 'pièce')} retirent 48 {unitFor(48, form.unit || 'pièce')} du stock.</p>
+              {packs.map((k, i) => {
+                const update = (key) => (e) => setPacks((list) => list.map((x, j) => (j === i ? { ...x, [key]: e.target.value } : x)))
+                return (
+                  <div key={k.id ?? `new-${i}`} style={{ border: '1px solid #eef0f2', borderRadius: 12, padding: 12, marginBottom: 10 }}>
+                    <div style={twoColumns}>
+                      <div>
+                        <label style={label} htmlFor={`pack-name-${i}`}>Nom</label>
+                        <input id={`pack-name-${i}`} style={field} value={k.name} maxLength={40} onChange={update('name')} placeholder="Carton" />
+                      </div>
+                      <div>
+                        <label style={label} htmlFor={`pack-factor-${i}`}>Contient ({form.unit || 'pièce'})</label>
+                        <input id={`pack-factor-${i}`} style={field} inputMode="decimal" value={k.factor} onChange={update('factor')} placeholder="24" disabled={k.is_used} />
+                      </div>
+                      <div>
+                        <label style={label} htmlFor={`pack-sale-${i}`}>Prix de vente</label>
+                        <input id={`pack-sale-${i}`} style={field} inputMode="decimal" value={k.sale_price} onChange={update('sale_price')} placeholder={parseNumber(k.factor) > 1 && sale ? String(sale * parseNumber(k.factor)) : '0'} />
+                      </div>
+                      <div>
+                        <label style={label} htmlFor={`pack-cost-${i}`}>Prix d'achat</label>
+                        <input id={`pack-cost-${i}`} style={field} inputMode="decimal" value={k.purchase_price} onChange={update('purchase_price')} placeholder={parseNumber(k.factor) > 1 && cost ? String(cost * parseNumber(k.factor)) : '0'} />
+                      </div>
+                    </div>
+                    {k.is_used
+                      ? <p style={hint}>Déjà utilisé dans des factures ou des dépenses : son contenu ne peut plus changer.</p>
+                      : <button type="button" onClick={() => setPacks((list) => list.filter((_, j) => j !== i))} style={{ ...linkButton('#E53935'), marginTop: 10 }}>Retirer</button>}
+                  </div>
+                )
+              })}
+              {packs.length < 8 && (
+                <button type="button" onClick={() => setPacks((list) => [...list, { ...NEW_UNIT }])} style={linkButton(PRIMARY)}>+ Ajouter un conditionnement</button>
+              )}
+            </div>
+          )}
 
           {form.track_stock && (
             <div style={block}>

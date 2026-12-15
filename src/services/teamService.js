@@ -16,6 +16,11 @@ export const teamService = {
 
   updateRole: (companyId, memberId, role) => api.put(`/companies/${companyId}/members/${memberId}`, { role }),
 
+  // Droits d'une personne (dirigeant seulement) : cases par fonctionnalité, enregistrement et retour au profil
+  memberPermissions: (companyId, memberId) => api.get(`/companies/${companyId}/members/${memberId}/permissions`),
+  updateMemberPermissions: (companyId, memberId, permissions) => api.put(`/companies/${companyId}/members/${memberId}/permissions`, { permissions }),
+  resetMemberPermissions: (companyId, memberId) => api.delete(`/companies/${companyId}/members/${memberId}/permissions`),
+
   removeMember: (companyId, memberId) => api.delete(`/companies/${companyId}/members/${memberId}`),
 
   // La personne invitée saisit son code : elle rejoint l'entreprise

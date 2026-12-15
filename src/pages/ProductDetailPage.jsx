@@ -9,9 +9,10 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 import ProductFormModal from '../components/stock/ProductFormModal'
 import MovementModal from '../components/stock/MovementModal'
 import MovementRow from '../components/stock/MovementRow'
+import MovementTotals from '../components/stock/MovementTotals'
 import stockStatus from '../components/stock/stockStatus'
 import PAGE_MIN_HEIGHT from '../components/stock/pageHeight'
-import { productService, fmtQty, fmtMoney, apiError } from '../services/productService'
+import { productService, fmtQty, fmtMoney, apiError, unitFor } from '../services/productService'
 import useCan from '../hooks/useCan'
 
 const PRIMARY = '#1E88E5'
@@ -29,6 +30,8 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [movements, setMovements] = useState([])
+  const [totals, setTotals] = useState([])
+  const [entered, setEntered] = useState(null)
   const [meta, setMeta] = useState(null)          // { current, last }
   const [loadingMovements, setLoadingMovements] = useState(true)
   const [categories, setCategories] = useState([])
@@ -47,6 +50,8 @@ export default function ProductDetailPage() {
     try {
       const res = await productService.movements(id, { page, per_page: PER_PAGE })
       setMovements((previous) => (page === 1 ? res.data.data : [...previous, ...res.data.data]))
+      setTotals(res.data.totals || [])
+      setEntered(res.data.entered_quantity ?? null)
       setMeta({ current: res.data.current_page, last: res.data.last_page })
     } catch (err) { toast.error(apiError(err, "Impossible de charger l'historique")) }
     finally { setLoadingMovements(false) }
@@ -56,7 +61,7 @@ export default function ProductDetailPage() {
     try { setCategories((await productService.categories()).data.categories || []) } catch { /* la fiche reste utilisable */ }
   }, [])
 
-  useEffect(() => { setProduct(null); setMovements([]); setMeta(null); loadProduct(); loadMovements(1) }, [loadProduct, loadMovements])
+  useEffect(() => { setProduct(null); setMovements([]); setTotals([]); setEntered(null); setMeta(null); loadProduct(); loadMovements(1) }, [loadProduct, loadMovements])
   useEffect(() => { loadCategories() }, [loadCategories])
 
   const run = async (fn, success, { leave = false } = {}) => {
@@ -129,11 +134,18 @@ export default function ProductDetailPage() {
                 <PriceTile label="Prix d'achat" value={fmtMoney(product.purchase_price)} />
                 {product.track_stock && <PriceTile label="Valeur" value={fmtMoney(product.stock_value)} />}
               </div>
+              {product.track_stock && (
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+                  <PriceTile label="Total entré en stock" value={entered === null ? '…' : fmtQty(entered)} />
+                  <PriceTile label="Montant des entrées" value={entered === null ? '…' : enteredAmount(totals)} />
+                </div>
+              )}
             </div>
 
             {product.track_stock && (
               <div style={{ ...card, flex: '1.3 1 420px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                 <h2 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 700, color: '#000' }}>Historique des mouvements</h2>
+                <MovementTotals totals={totals} />
                 {movements.map((m, i) => (
                   <div key={m.id} style={{ borderTop: i ? '1px solid #f0f0f0' : 'none' }}><MovementRow movement={m} /></div>
                 ))}
@@ -218,7 +230,7 @@ function StockCard({ product, canMove, onMove }) {
       <div style={{ fontSize: 15, color: '#888' }}>En stock</div>
       <div>
         <span style={{ fontSize: 64, fontWeight: 700, color: status.color }}>{fmtQty(quantity)}</span>
-        <span style={{ marginLeft: 8, fontSize: 17, color: '#888' }}>{product.unit}</span>
+        <span style={{ marginLeft: 8, fontSize: 17, color: '#888' }}>{unitFor(product.stock_quantity, product.unit)}</span>
       </div>
       {min > 0 && (
         <>
@@ -226,7 +238,7 @@ function StockCard({ product, canMove, onMove }) {
             <div style={{ width: percent(quantity), height: 8, borderRadius: 4, background: status.color }} />
             <div style={{ position: 'absolute', left: percent(min), top: -3, width: 2, height: 14, marginLeft: -1, background: '#455A64' }} />
           </div>
-          <div style={{ marginTop: 8, fontSize: 14, color: '#888' }}>Seuil d'alerte : {fmtQty(min)} {product.unit}</div>
+          <div style={{ marginTop: 8, fontSize: 14, color: '#888' }}>Seuil d'alerte : {fmtQty(min)} {unitFor(min, product.unit)}</div>
         </>
       )}
       {canMove && (
@@ -248,9 +260,16 @@ function MoveButton({ icon: Icon, primary, onClick, children }) {
   )
 }
 
+/** Montant de tout ce qui est entré en stock ; la devise n'est précisée que s'il y en a plusieurs. */
+function enteredAmount(totals) {
+  const rows = totals.filter((t) => Number(t.in) !== 0)
+  if (rows.length > 1) return rows.map((t) => `${fmtMoney(t.in)} ${t.currency}`).join(' + ')
+  return fmtMoney(rows[0]?.in ?? 0)
+}
+
 function PriceTile({ label, value }) {
   return (
-    <div style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', minWidth: 0 }}>
+    <div style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', minWidth: 0, textAlign: 'center' }}>
       <div style={{ fontSize: 14, color: '#888' }}>{label}</div>
       <div style={{ fontSize: 17, fontWeight: 700, color: '#000', overflow: 'hidden', textOverflow: 'ellipsis' }}>{value}</div>
     </div>

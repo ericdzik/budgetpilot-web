@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, Package, Wrench, Tags, ChevronRight, History } from 'lucide-react'
+import { Plus, Search, Package, Wrench, Tags, ChevronRight, History, Settings, Download } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Header from '../components/layout/Header'
 import Button from '../components/ui/Button'
@@ -9,11 +9,16 @@ import CustomSelect from '../components/ui/CustomSelect'
 import EmptyState from '../components/ui/EmptyState'
 import ProductFormModal from '../components/stock/ProductFormModal'
 import CategoriesModal from '../components/stock/CategoriesModal'
+import ExportModal from '../components/stock/ExportModal'
+import StockSettingsModal from '../components/stock/StockSettingsModal'
 import stockStatus from '../components/stock/stockStatus'
 import PAGE_MIN_HEIGHT from '../components/stock/pageHeight'
-import { productService, fmtQty, fmtMoney, apiError } from '../services/productService'
+import { productService, fmtQty, fmtMoney, apiError, unitFor } from '../services/productService'
 import useCan from '../hooks/useCan'
 import useMediaQuery from '../hooks/useMediaQuery'
+import iconOut from '../assets/stock/stock_rupture.svg'
+import iconLow from '../assets/stock/stock_faible.svg'
+import iconTotal from '../assets/stock/stock_total.svg'
 
 const PRIMARY = '#1E88E5'
 const BG_PAGE = '#f4f6f8'
@@ -32,13 +37,20 @@ function StockBadge({ product }) {
 }
 
 /** Tuile de synthèse. Avec `onClick`, elle sert de raccourci vers un filtre. */
-function SummaryTile({ label, value, onClick, active }) {
+function SummaryTile({ label, value, onClick, active, icon }) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag onClick={onClick} {...(onClick ? { type: 'button', 'aria-pressed': active } : {})}
-      style={{ textAlign: 'left', background: '#E3F2FD', border: `1.5px solid ${active ? PRIMARY : 'transparent'}`, borderRadius: 12, padding: '12px 16px', cursor: onClick ? 'pointer' : 'default', minWidth: 0 }}>
-      <div style={{ fontSize: 17, fontWeight: 700, color: '#000' }}>{label}</div>
-      <div style={{ fontSize: 24, fontWeight: 700, color: '#000', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</div>
+      style={{ display: 'flex', alignItems: 'center', gap: 12, textAlign: 'left', background: '#E3F2FD', border: `1.5px solid ${active ? PRIMARY : 'transparent'}`, borderRadius: 12, padding: '12px 16px', cursor: onClick ? 'pointer' : 'default', minWidth: 0 }}>
+      {icon && (
+        <span style={{ width: 44, height: 44, borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <img src={icon} alt="" width={26} height={26} />
+        </span>
+      )}
+      <span style={{ minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 17, fontWeight: 700, color: '#000' }}>{label}</span>
+        <span style={{ display: 'block', fontSize: 24, fontWeight: 700, color: '#000', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
+      </span>
     </Tag>
   )
 }
@@ -63,6 +75,8 @@ export default function StockPage() {
   const [meta, setMeta] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
   const [loadedOnce, setLoadedOnce] = useState(false)
 
   // Recherche : on attend la fin de la frappe
@@ -113,21 +127,30 @@ export default function StockPage() {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: PAGE_MIN_HEIGHT }}>
       <Header
         title="Stock"
-        subtitle={summary ? `${summary.products_count} produit${summary.products_count > 1 ? 's' : ''}` : ''}
         actions={
           <>
             <Link to="/stock/history" aria-label="Historique des mouvements"
-              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, textDecoration: 'none' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: narrow ? '10px 11px' : '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, textDecoration: 'none' }}>
               <History size={16} /> {!narrow && 'Historique'}
             </Link>
             <button onClick={() => setCategoriesOpen(true)} aria-label="Catégories"
-              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: narrow ? '10px 11px' : '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
               <Tags size={16} /> {!narrow && 'Catégories'}
             </button>
+            <button onClick={() => setExportOpen(true)} aria-label="Exporter"
+              style={{ display: 'flex', alignItems: 'center', gap: 8, padding: narrow ? '10px 11px' : '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
+              <Download size={16} /> {!narrow && 'Exporter'}
+            </button>
+            {canWrite && (
+              <button onClick={() => setSettingsOpen(true)} aria-label="Réglages du stock"
+                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: narrow ? '10px 11px' : '10px 18px', background: '#fff', color: '#333', border: '1px solid #e0e0e0', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
+                <Settings size={16} /> {!narrow && 'Réglages'}
+              </button>
+            )}
             {canWrite && (
               <button onClick={openCreate}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 20px', background: PRIMARY, color: '#fff', border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
-                <Plus size={16} /> Nouveau produit
+                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: narrow ? '10px 12px' : '10px 20px', background: PRIMARY, color: '#fff', border: 'none', borderRadius: 12, fontSize: 16, fontWeight: 600, cursor: 'pointer' }}>
+                <Plus size={16} /> {narrow ? 'Produit' : 'Nouveau produit'}
               </button>
             )}
           </>
@@ -137,8 +160,9 @@ export default function StockPage() {
       <div style={{ flex: 1, overflowY: 'auto', background: BG_PAGE, padding: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 16 }}>
           <SummaryTile label="Valeur du stock" value={summary ? fmtMoney(summary.stock_value) : '…'} />
-          <SummaryTile label="Ruptures" value={summary ? summary.out_of_stock_count : '…'} active={filter === 'out'} onClick={() => setFilter(filter === 'out' ? 'active' : 'out')} />
-          <SummaryTile label="Stock faible" value={summary ? summary.low_stock_count : '…'} active={filter === 'low'} onClick={() => setFilter(filter === 'low' ? 'active' : 'low')} />
+          <SummaryTile label="Ruptures" icon={iconOut} value={summary ? summary.out_of_stock_count : '…'} active={filter === 'out'} onClick={() => setFilter(filter === 'out' ? 'active' : 'out')} />
+          <SummaryTile label="Stock faible" icon={iconLow} value={summary ? summary.low_stock_count : '…'} active={filter === 'low'} onClick={() => setFilter(filter === 'low' ? 'active' : 'low')} />
+          <SummaryTile label="Produits au total" icon={iconTotal} value={summary ? summary.products_count : '…'} onClick={() => setFilter('active')} />
         </div>
 
         {/* Barre de recherche et filtres */}
@@ -214,7 +238,7 @@ export default function StockPage() {
                     </td>
                     <td style={{ ...td, color: '#666' }}>{p.category?.name || '—'}</td>
                     <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>
-                      {p.track_stock ? <>{fmtQty(p.stock_quantity)} <span style={{ fontWeight: 400, color: '#999', fontSize: 14 }}>{p.unit}</span></> : '—'}
+                      {p.track_stock ? <>{fmtQty(p.stock_quantity)} <span style={{ fontWeight: 400, color: '#999', fontSize: 14 }}>{unitFor(p.stock_quantity, p.unit)}</span></> : '—'}
                     </td>
                     <td style={td}><StockBadge product={p} /></td>
                     <td style={{ ...td, textAlign: 'right', color: '#666' }}>{fmtMoney(p.purchase_price)}</td>
@@ -242,6 +266,10 @@ export default function StockPage() {
 
       <ProductFormModal isOpen={formOpen} onClose={() => setFormOpen(false)} product={null} categories={categories}
         onSaved={reloadAll} onCategoriesChanged={reloadAll} />
+      <ExportModal isOpen={exportOpen} onClose={() => setExportOpen(false)} what="stock" title="Exporter le stock"
+        note={hasFilters ? 'Le fichier contient les produits affichés (recherche, catégorie et filtre appliqués).' : 'Le fichier contient tous les produits actifs, avec leur quantité et la valeur du stock.'}
+        params={{ q: debounced || undefined, category_id: categoryId || undefined, stock: filter === 'out' || filter === 'low' ? filter : undefined, archived: filter === 'archived' ? 'only' : undefined }} />
+      <StockSettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} blockNegative={summary?.block_negative_stock} onChanged={loadSummary} />
       <CategoriesModal isOpen={categoriesOpen} onClose={() => setCategoriesOpen(false)} canWrite={canWrite}
         onChanged={reloadAll} />
     </div>

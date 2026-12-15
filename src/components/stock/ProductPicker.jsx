@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Package, Search, X } from 'lucide-react'
-import { productService, fmtQty, fmtMoney } from '../../services/productService'
+import { productService, fmtQty, fmtMoney, unitFor } from '../../services/productService'
 import useCan from '../../hooks/useCan'
 
 const PRIMARY = '#1E88E5'
@@ -17,18 +17,24 @@ export default function ProductPicker({ onPick, linked, onUnlink, purchase = fal
   const [results, setResults] = useState(null)   // null = pas encore chargé
   const [loading, setLoading] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
+  const [failed, setFailed] = useState(false)
   const box = useRef(null)
 
   useEffect(() => {
     if (!open) return
     const t = setTimeout(async () => {
       setLoading(true)
+      setFailed(false)
       try {
         // Pour un achat, seuls les produits suivis en stock ont un sens
         const res = await productService.list({ q: q || undefined, per_page: purchase ? 50 : 8 })
         const list = res.data.data || []
         setResults(purchase ? list.filter((p) => p.track_stock) : list)
-      } catch { setUnavailable(true); setOpen(false) }
+      } catch (e) {
+        // 404 : serveur sans gestion de stock. Toute autre panne est passagère : on l'affiche, le bouton reste
+        if (e.response?.status === 404) { setUnavailable(true); setOpen(false) }
+        else { setFailed(true); setResults(null) }
+      }
       finally { setLoading(false) }
     }, 200)
     return () => clearTimeout(t)
@@ -41,6 +47,8 @@ export default function ProductPicker({ onPick, linked, onUnlink, purchase = fal
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
+  const note = { padding: 14, margin: 0, fontSize: 15, color: '#999', textAlign: 'center' }
+
   // Serveur sans gestion de stock, ou profil sans accès au catalogue : on n'affiche rien
   if (unavailable || !can('products.view')) return null
 
@@ -51,7 +59,7 @@ export default function ProductPicker({ onPick, linked, onUnlink, purchase = fal
           <Package size={13} />
           <span style={{ flex: 1 }}>
             {purchase ? 'Entre en stock' : 'Produit du catalogue'}{linked.name ? ` : ${linked.name}` : ''}
-            {linked.track_stock && linked.stock_quantity != null && <> — stock : <b>{fmtQty(linked.stock_quantity)}</b> {linked.unit}</>}
+            {linked.track_stock && linked.stock_quantity != null && <> — stock : <b>{fmtQty(linked.stock_quantity)}</b> {unitFor(linked.stock_quantity, linked.unit)}</>}
           </span>
           {canUnlink && (
             <button type="button" onClick={onUnlink} title="Retirer le lien avec le produit"
@@ -73,10 +81,12 @@ export default function ProductPicker({ onPick, linked, onUnlink, purchase = fal
               style={{ width: '100%', padding: '8px 10px 8px 30px', borderRadius: 8, border: '1px solid #e0e0e0', fontSize: 15, outline: 'none', boxSizing: 'border-box' }} />
           </div>
           <div style={{ maxHeight: 260, overflowY: 'auto' }}>
-            {results === null || (loading && results.length === 0) ? (
-              <p style={{ padding: 14, margin: 0, fontSize: 15, color: '#999', textAlign: 'center' }}>Recherche…</p>
+            {failed ? (
+              <p style={{ ...note, color: '#E53935' }}>Impossible de charger les produits. Fermez la liste puis réessayez.</p>
+            ) : results === null || (loading && results.length === 0) ? (
+              <p style={note}>Recherche…</p>
             ) : results.length === 0 ? (
-              <p style={{ padding: 14, margin: 0, fontSize: 15, color: '#999', textAlign: 'center' }}>Aucun produit trouvé</p>
+              <p style={note}>Aucun produit trouvé</p>
             ) : results.map((p) => (
               <button key={p.id} type="button" onClick={() => { onPick(p); setOpen(false); setQ('') }}
                 style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 10, padding: '9px 12px', background: 'none', border: 'none', borderBottom: '1px solid #f6f6f6', cursor: 'pointer', textAlign: 'left' }}
@@ -87,7 +97,7 @@ export default function ProductPicker({ onPick, linked, onUnlink, purchase = fal
                 </div>
                 {p.track_stock && (
                   <span style={{ fontSize: 13, fontWeight: 700, color: p.is_out_of_stock ? '#E53935' : p.is_low_stock ? '#E65100' : '#2E7D32', whiteSpace: 'nowrap' }}>
-                    {p.is_out_of_stock ? 'Rupture' : `${fmtQty(p.stock_quantity)} ${p.unit}`}
+                    {p.is_out_of_stock ? 'Rupture' : `${fmtQty(p.stock_quantity)} ${unitFor(p.stock_quantity, p.unit)}`}
                   </span>
                 )}
               </button>

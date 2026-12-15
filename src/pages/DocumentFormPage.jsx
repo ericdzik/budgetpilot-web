@@ -5,7 +5,8 @@ import { Plus, Trash2 } from 'lucide-react'
 import api from '../config/api'
 import useAuthStore from '../store/authStore'
 import ProductPicker from '../components/stock/ProductPicker'
-import { documentUnit, fmtQty, productService } from '../services/productService'
+import LineUnitChips from '../components/stock/LineUnitChips'
+import { documentUnit, fmtQty, productService, unitFor } from '../services/productService'
 import useCelebrationStore from '../store/celebrationStore'
 import useCurrencyStore, { ALL_CURRENCIES, formatAmount } from '../store/currencyStore'
 import UserBadge from '../components/ui/UserBadge'
@@ -41,6 +42,7 @@ function newItem() {
     id: Date.now() + Math.random(),
     description: '',
     product_id: null,     // produit du catalogue (gestion de stock), facultatif
+    unit_id: null,        // conditionnement choisi (carton…), null = unité de base du produit
     _product: null,       // résumé du produit choisi (affichage seulement)
     category: 'Produits/Services',
     forfait: false,
@@ -167,7 +169,8 @@ export default function DocumentFormPage() {
             return {
               id: it.id || Date.now() + Math.random(),
               product_id: it.product_id || null,
-              _product: it.product_id ? { id: it.product_id, name: it.product?.name } : null,
+              unit_id: it.unit_id || null,
+              _product: it.product_id ? { id: it.product_id, name: it.product?.name, ...(it.product || {}) } : null,
               description: it.description || '',
               category: it.category || 'Produits/Services',
               forfait: false,
@@ -368,13 +371,21 @@ export default function DocumentFormPage() {
     const qty = Number(it.quantity) > 0 ? Number(it.quantity) : 1
     const price = Number(product.sale_price) || 0
     return {
-      ...it, product_id: product.id, _product: product, description: product.name,
+      ...it, product_id: product.id, unit_id: null, _product: product, description: product.name,
       category: product.category?.name || withoutProductCategory(it),
       unit: documentUnit(product.unit), forfait: false, quantity: qty, unit_price: price, total_price: qty * price,
       _manualFields: ['qty', 'price'],
     }
   }))
-  const unlinkProduct = (itemId) => setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, product_id: null, _product: null, category: withoutProductCategory(it) } : it)))
+  // Conditionnement choisi (carton…) : le prix proposé est celui du conditionnement, ou celui de l'unité × son contenu
+  const applyUnit = (itemId, unit) => setItems((prev) => prev.map((it) => {
+    if (it.id !== itemId) return it
+    const base = Number(it._product?.sale_price) || 0
+    const price = unit ? (Number(unit.sale_price) || base * Number(unit.factor)) : base
+    const qty = Number(it.quantity) > 0 ? Number(it.quantity) : 1
+    return { ...it, unit_id: unit?.id || null, unit_price: price, total_price: qty * price, _manualFields: ['qty', 'price'] }
+  }))
+  const unlinkProduct = (itemId) => setItems((prev) => prev.map((it) => (it.id === itemId ? { ...it, product_id: null, unit_id: null, _product: null, category: withoutProductCategory(it) } : it)))
 
   const addItem = () => setItems((prev) => [...prev, newItem()])
 
@@ -504,6 +515,7 @@ export default function DocumentFormPage() {
         ...(isInvoice ? { payment_method: paymentMethod } : {}),
         items: items.map((it) => ({
           product_id: it.product_id || null,
+          unit_id: it.product_id ? (it.unit_id || null) : null,
           description: it.description.trim(),
           category: it.category,
           forfait: it.forfait,
@@ -701,9 +713,10 @@ export default function DocumentFormPage() {
                   <input type="text" placeholder="Description du produit/service"
                     value={it.description} onChange={(e) => updateItem(it.id, 'description', e.target.value)} style={inputStyle} />
                   <ProductPicker linked={it._product} onPick={(p) => applyProduct(it.id, p)} onUnlink={() => unlinkProduct(it.id)} />
-                  {isInvoice && it._product?.track_stock && Number(it.quantity) > Number(it._product.stock_quantity) && (
+                  <LineUnitChips product={it._product} unitId={it.unit_id} onChange={(u) => applyUnit(it.id, u)} />
+                  {isInvoice && it._product?.track_stock && Number(it.quantity) * (Number(it._product.units?.find((u) => u.id === it.unit_id)?.factor) || 1) > Number(it._product.stock_quantity) && (
                     <p style={{ margin: '6px 0 0', fontSize: 12, color: '#E65100' }}>
-                      Stock insuffisant : il reste {fmtQty(it._product.stock_quantity)} {it._product.unit}. La facture reste possible.
+                      Stock insuffisant : il reste {fmtQty(it._product.stock_quantity)} {unitFor(it._product.stock_quantity, it._product.unit)}. La facture reste possible.
                     </p>
                   )}
                 </div>

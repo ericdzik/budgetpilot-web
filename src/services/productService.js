@@ -24,6 +24,12 @@ export const productService = {
   // Synthèse du catalogue actif : valeur du stock, ruptures et stocks faibles
   summary: () => api.get('/products/summary'),
 
+  // Réglage de l'entreprise : refuser ou non les ventes qui dépassent le stock
+  updateSettings: (data) => api.put('/stock/settings', data),
+
+  // Export du stock ou des mouvements (what : stock | movements ; format : xlsx | csv), avec les filtres de l'écran
+  exportFile: (params) => api.get('/stock/export', { params, responseType: 'blob' }),
+
   // Historique de toute l'entreprise : product_id, type, user_id, from, to, page
   history: (params = {}) => api.get('/stock/movements', { params }),
 
@@ -35,6 +41,7 @@ export const productService = {
   create: (data) => api.post('/products', toFormData(data), multipart),
 
   // POST (et non PATCH) : Laravel ne lit pas un formulaire multipart envoyé en PATCH
+  saveUnits: (id, units) => api.put(`/products/${id}/units`, { units }),
   update: (id, data) => api.post(`/products/${id}`, toFormData(data), multipart),
 
   archive: (id) => api.post(`/products/${id}/archive`),
@@ -82,6 +89,18 @@ export function fmtQty(value) {
   return n.toLocaleString('fr-FR', { maximumFractionDigits: 3 })
 }
 
+/** Unité accordée à la quantité : « 1 sac », « 12 sacs », « 3 rouleaux ». Les abréviations (kg, ml…) ne changent pas. */
+const INVARIABLE_UNITS = ['kg', 'g', 'mg', 'l', 'ml', 'cl', 'm', 'cm', 'mm', 'km', 't', 'h', 'm²', 'm³', 'm2', 'm3', '°c', 'pc', 'cfa']
+export function unitFor(quantity, unit) {
+  if (!unit || !(Math.abs(Number(quantity)) >= 2)) return unit
+  // « boîte de 12 » : seul le premier mot s'accorde
+  const [word, ...rest] = unit.split(' ')
+  const lower = word.toLowerCase()
+  if (INVARIABLE_UNITS.includes(lower) || word.includes('.') || /[sxz]$/.test(lower)) return unit
+  const plural = lower.endsWith('al') ? `${word.slice(0, -2)}aux` : /(au|eu)$/.test(lower) ? `${word}x` : `${word}s`
+  return [plural, ...rest].join(' ')
+}
+
 /** Montant avec séparateur de milliers « . » comme ailleurs dans l'app. */
 export function fmtMoney(value) {
   const n = Number(value)
@@ -91,6 +110,8 @@ export function fmtMoney(value) {
 
 /** Message d'erreur lisible renvoyé par le serveur (validation, limite d'offre, droits). */
 export function apiError(err, fallback = 'Une erreur est survenue') {
+  // Pas de réponse du serveur : réseau coupé, pas une erreur de l'application
+  if (err && !err.response && (err.code === 'ERR_NETWORK' || err.code === 'ECONNABORTED' || err.request)) return 'Connexion interrompue. Vérifiez votre réseau puis réessayez.'
   const data = err?.response?.data
   const first = data?.errors ? Object.values(data.errors).flat()[0] : null
   return first || data?.message || fallback

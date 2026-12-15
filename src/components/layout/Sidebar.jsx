@@ -1,5 +1,5 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Award, Users } from 'lucide-react'
+import { Award, Truck, Users } from 'lucide-react'
 import CompanySwitcher from '../company/CompanySwitcher'
 import useCompanyStore, { useActiveCompany } from '../../store/companyStore'
 import useCan from '../../hooks/useCan'
@@ -203,6 +203,7 @@ export default function Sidebar({ drawer = false, open = false }) {
         <NavItem to="/referral"     svgSrc="/navbar_icon4.svg"  label="Parrainage" />
         {/* ICONE_clients = Mes clients */}
         <NavItem to="/clients"      svgSrc="/ICONE_clients.svg"  label="Mes clients" />
+        {can('suppliers.view') && <NavItem to="/suppliers" Icon={Truck} label="Mes fournisseurs" />}
         {/* Catalogue de produits et stock */}
         {can('products.view') && <NavItem to="/stock" Icon={StockIcon} label="Stock" />}
         {/* Badges et notifications reçues */}

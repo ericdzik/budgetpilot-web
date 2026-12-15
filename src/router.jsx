@@ -44,6 +44,8 @@ import ExpenseFormPage from './pages/ExpenseFormPage'
 import RevenueFormPage from './pages/RevenueFormPage'
 import ClientsPage from './pages/ClientsPage'
 import StockPage from './pages/StockPage'
+import SuppliersPage from './pages/SuppliersPage'
+import SupplierDetailPage from './pages/SupplierDetailPage'
 import StockHistoryPage from './pages/StockHistoryPage'
 import ProductDetailPage from './pages/ProductDetailPage'
 import ClientDetailPage from './pages/ClientDetailPage'
@@ -59,6 +61,7 @@ import PersonalProfilePage from './pages/PersonalProfilePage'
 import CompanyProfilePage from './pages/CompanyProfilePage'
 import TeamPage from './pages/TeamPage'
 import InviteTeamPage from './pages/InviteTeamPage'
+import MemberPermissionsPage from './pages/MemberPermissionsPage'
 import JoinCompanyPage from './pages/JoinCompanyPage'
 import ActivityPage from './pages/ActivityPage'
 import CompaniesPage from './pages/CompaniesPage'
@@ -171,6 +174,7 @@ export const router = createBrowserRouter([
       { path: 'join-company', element: <JoinCompanyPage /> },
       { path: 'team/:id', element: <TeamPage /> },
       { path: 'team/:id/invite', element: <InviteTeamPage /> },
+      { path: 'team/:id/members/:memberId/permissions', element: <MemberPermissionsPage /> },
       { path: 'team/:id/activity', element: <ActivityPage /> },
       { path: 'consolidated', element: <ConsolidatedPage /> },
       { path: 'faq', element: <FaqPage /> },
@@ -180,6 +184,8 @@ export const router = createBrowserRouter([
       { path: 'documents/new', element: <DocumentFormPage /> },
       { path: 'documents/:id/edit', element: <DocumentFormPage /> },
       { path: 'clients', element: <ClientsPage /> },
+      { path: 'suppliers', element: <SuppliersPage /> },
+      { path: 'suppliers/:id', element: <SupplierDetailPage /> },
       { path: 'stock', element: <StockPage /> },
       { path: 'stock/history', element: <StockHistoryPage /> },
       { path: 'stock/:id', element: <ProductDetailPage /> },

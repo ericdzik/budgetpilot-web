@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import Modal from '../ui/Modal'
 import Chip from './Chip'
-import { productService, STOCK_REASONS, parseNumber, fmtQty, apiError } from '../../services/productService'
+import { productService, STOCK_REASONS, parseNumber, fmtQty, apiError, unitFor } from '../../services/productService'
 
 const PRIMARY = '#1E88E5'
 const field = { width: '100%', padding: '11px 14px', borderRadius: 12, border: '1px solid #e0e0e0', background: '#fff', fontSize: 17, color: '#000', outline: 'none', boxSizing: 'border-box' }
@@ -53,7 +53,7 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
   return (
     <Modal isOpen onClose={onClose} title={TITLES[type]} size="md">
       <form onSubmit={submit}>
-        <p style={{ margin: 0, fontSize: 15, color: '#555' }}>{product.name} · en stock : {fmtQty(product.stock_quantity)} {product.unit}</p>
+        <p style={{ margin: 0, fontSize: 15, color: '#555' }}>{product.name} · en stock : {fmtQty(product.stock_quantity)} {unitFor(product.stock_quantity, product.unit)}</p>
 
         <label style={label} htmlFor="movement-quantity">{isAdjustment ? 'Quantité comptée' : 'Quantité'} ({product.unit})</label>
         <input id="movement-quantity" style={{ ...field, fontSize: 19, fontWeight: 600 }} inputMode="decimal" autoFocus placeholder="0"
@@ -63,7 +63,7 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 10, padding: '9px 12px', borderRadius: 10, background: '#F1F3F5', fontSize: 15, color: '#000' }}>
             <span>Écart avec le stock affiché</span>
             <strong style={{ color: same ? '#555' : difference > 0 ? '#2E7D32' : '#C62828' }}>
-              {same ? 'Aucun' : `${difference > 0 ? '+' : '−'}${fmtQty(Math.abs(difference))} ${product.unit}`}
+              {same ? 'Aucun' : `${difference > 0 ? '+' : '−'}${fmtQty(Math.abs(difference))} ${unitFor(difference, product.unit)}`}
             </strong>
           </div>
         )}
