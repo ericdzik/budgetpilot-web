@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { toast } from 'react-hot-toast'
 import useAdminAuthStore from '../../store/adminAuthStore'
@@ -53,6 +54,12 @@ const Icons = {
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </svg>
   ),
+  payments: (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
+      <line x1="1" y1="10" x2="23" y2="10" />
+    </svg>
+  ),
 }
 
 const NAV_ITEMS = [
@@ -64,6 +71,8 @@ const NAV_ITEMS = [
 
 // Menu réservé au compte dev : invisible pour l'admin (et refusé par l'API)
 const DEV_NAV_ITEMS = [
+  { to: '/admin/activation', label: 'Activation', icon: Icons.banners },
+  { to: '/admin/payments-access', label: 'Paiements', icon: Icons.payments },
   { to: '/admin/push', label: 'Notifications push', icon: Icons.push },
   { to: '/admin/report', label: 'Rapport Excel', icon: Icons.report },
 ]
@@ -99,6 +108,9 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const { adminLogout, adminUser } = useAdminAuthStore()
 
+  // Petits écrans : le menu est replié et s'ouvre avec le bouton en haut
+  const [menuOpen, setMenuOpen] = useState(false)
+
   const handleLogout = async () => {
     await adminLogout()
     toast.success('Déconnecté')
@@ -106,16 +118,16 @@ export default function AdminLayout() {
   }
 
   return (
-    <div style={{
+    <div className="admin-shell" style={{
       display: 'flex',
       minHeight: '100vh',
       fontFamily: "'Inter', sans-serif",
       backgroundColor: '#f7f8fa',
-      zoom: 1 / 0.70,
     }}>
+      {menuOpen && <div className="admin-overlay" onClick={() => setMenuOpen(false)} />}
 
       {/* ── Sidebar fixe ─────────────────────────────────────────────────── */}
-      <aside style={{
+      <aside className={`admin-aside${menuOpen ? ' open' : ''}`} onClick={(e) => { if (e.target.closest('a')) setMenuOpen(false) }} style={{
         position: 'fixed',
         top: 0, left: 0,
         width: '220px',
@@ -167,7 +179,8 @@ export default function AdminLayout() {
       </aside>
 
       {/* ── Contenu principal ─────────────────────────────────────────────── */}
-      <div style={{
+      <div className="admin-content" style={{
+        minWidth: 0,
         marginLeft: '220px',
         flex: 1,
         display: 'flex',
@@ -177,10 +190,13 @@ export default function AdminLayout() {
       }}>
 
         {/* Header top-right */}
-        <div style={{
+        <div className="admin-header" style={{
           display: 'flex', justifyContent: 'flex-end', alignItems: 'center',
           gap: '12px', padding: '16px 32px',
         }}>
+          <button type="button" className="admin-menu-button" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+            ☰
+          </button>
           <div style={{
             padding: '6px 18px',
             backgroundColor: '#1E88E5',
@@ -192,7 +208,7 @@ export default function AdminLayout() {
             {adminUser?.role === 'dev' ? 'Dev' : 'Admin'}
           </div>
           <div style={{
-            width: 36, height: 36, borderRadius: '50%',
+            width: 36, height: 36, flexShrink: 0, borderRadius: '50%',
             backgroundColor: '#1E88E5',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontSize: '14px', fontWeight: '700', color: '#fff',
@@ -206,7 +222,7 @@ export default function AdminLayout() {
         </div>
 
         {/* Page content */}
-        <main style={{ flex: 1, overflow: 'auto', padding: '0 32px 32px' }}>
+        <main className="admin-main" style={{ flex: 1, overflow: 'auto', padding: '0 32px 32px' }}>
           <Outlet />
         </main>
       </div>
