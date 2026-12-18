@@ -20,6 +20,7 @@ const pageButton = { padding: '8px 16px', borderRadius: 10, border: '1px solid #
 
 export default function SuppliersPage() {
   const can = useCan()
+  const seeCost = can('stock.see_cost')
   const navigate = useNavigate()
   const [suppliers, setSuppliers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -80,7 +81,7 @@ export default function SuppliersPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 16 }}>
               <thead>
                 <tr style={{ background: '#fafbfc', textAlign: 'left', color: '#888', fontSize: 14, textTransform: 'uppercase' }}>
-                  <th style={th}>Nom</th><th style={th}>Téléphone</th><th style={th}>Secteur</th><th style={{ ...th, textAlign: 'right' }}>Total acheté</th><th style={th} />
+                  <th style={th}>Nom</th><th style={th}>Téléphone</th><th style={th}>Secteur</th>{seeCost && <th style={{ ...th, textAlign: 'right' }}>Total acheté</th>}<th style={th} />
                 </tr>
               </thead>
               <tbody>
@@ -90,7 +91,7 @@ export default function SuppliersPage() {
                     <td style={{ ...td, fontWeight: 600, minWidth: 140 }}>{s.name}</td>
                     <td style={{ ...td, whiteSpace: 'nowrap' }}>{s.phone || '—'}</td>
                     <td style={td}>{s.sector || '—'}</td>
-                    <td style={{ ...td, textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{purchasesLabel(s.purchases)}</td>
+                    {seeCost && <td style={{ ...td, textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap' }}>{purchasesLabel(s.purchases)}</td>}
                     <td style={td}><ChevronRight size={18} color="#bbb" /></td>
                   </tr>
                 ))}

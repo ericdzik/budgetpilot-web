@@ -4,6 +4,7 @@ import { ArrowLeft, Download, History } from 'lucide-react'
 import Header from '../components/layout/Header'
 import Spinner from '../components/ui/Spinner'
 import CustomSelect from '../components/ui/CustomSelect'
+import PeriodDropdown from '../components/ui/PeriodDropdown'
 import EmptyState from '../components/ui/EmptyState'
 import MovementRow from '../components/stock/MovementRow'
 import ExportModal from '../components/stock/ExportModal'
@@ -20,12 +21,31 @@ const TYPES = [
   { value: 'adjustment', label: 'Ajustements' },
 ]
 
-const dateLabel = { display: 'flex', alignItems: 'center', gap: 8, fontSize: 15, color: '#555' }
-const dateInput = { flex: 1, minWidth: 0, padding: '9px 10px', borderRadius: 10, border: '1px solid #e0e0e0', fontSize: 15, background: '#fff', boxSizing: 'border-box' }
+const PERIODS = [
+  { value: 'all', label: 'Toutes les dates' },
+  { value: 'day', label: "Aujourd'hui" },
+  { value: 'month', label: 'Ce mois' },
+  { value: 'year', label: 'Cette année' },
+  { value: 'custom', label: 'Personnaliser' },
+]
+const NO_PERIOD = { period: 'all', start: null, end: null }
+
+// Date locale au format attendu par le serveur (toISOString décalerait d'un jour selon le fuseau)
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+function periodRange(period, start, end) {
+  const today = new Date()
+  if (period === 'day') return { from: isoDay(today), to: isoDay(today) }
+  if (period === 'month') return { from: isoDay(new Date(today.getFullYear(), today.getMonth(), 1)), to: isoDay(today) }
+  if (period === 'year') return { from: isoDay(new Date(today.getFullYear(), 0, 1)), to: isoDay(today) }
+  if (period === 'custom' && start) return { from: isoDay(start), to: isoDay(end || start) }
+  return { from: '', to: '' }
+}
 
 /** Historique de tous les mouvements de l'entreprise, filtrable par produit, type, période et personne. */
 export default function StockHistoryPage() {
   const [filters, setFilters] = useState(NO_FILTER)
+  const [period, setPeriod] = useState(NO_PERIOD)
   const [exportOpen, setExportOpen] = useState(false)
   const [movements, setMovements] = useState([])
   const [authors, setAuthors] = useState([])
@@ -67,6 +87,11 @@ export default function StockHistoryPage() {
 
   const set = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }))
   const filtered = Object.values(filters).some((value) => value !== '')
+  const choosePeriod = (value, start, end) => {
+    setPeriod({ period: value, start, end })
+    setFilters((f) => ({ ...f, ...periodRange(value, start, end) }))
+  }
+  const clearFilters = () => { setFilters(NO_FILTER); setPeriod(NO_PERIOD) }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: PAGE_MIN_HEIGHT }}>
@@ -87,17 +112,22 @@ export default function StockHistoryPage() {
       />
 
       <div style={{ flex: 1, overflowY: 'auto', background: '#f4f6f8', padding: 16 }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 10, marginBottom: 12 }}>
-          <CustomSelect fontSize="15px" value={filters.product_id} onChange={set('product_id')}
-            options={[{ value: '', label: 'Tous les produits' }, ...products.map((p) => ({ value: String(p.id), label: p.name }))]} />
-          <CustomSelect fontSize="15px" value={filters.type} onChange={set('type')} options={TYPES} />
-          <CustomSelect fontSize="15px" value={filters.user_id} onChange={set('user_id')}
-            options={[{ value: '', label: 'Tout le monde' }, ...authors.map((a) => ({ value: String(a.id), label: a.name }))]} />
-          <label style={dateLabel}>Du <input type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => set('from')(e.target.value)} style={dateInput} /></label>
-          <label style={dateLabel}>Au <input type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => set('to')(e.target.value)} style={dateInput} /></label>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <CustomSelect fontSize="15px" value={filters.product_id} onChange={set('product_id')}
+              options={[{ value: '', label: 'Tous les produits' }, ...products.map((p) => ({ value: String(p.id), label: p.name }))]} />
+          </div>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <CustomSelect fontSize="15px" value={filters.type} onChange={set('type')} options={TYPES} />
+          </div>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <CustomSelect fontSize="15px" value={filters.user_id} onChange={set('user_id')}
+              options={[{ value: '', label: 'Tout le monde' }, ...authors.map((a) => ({ value: String(a.id), label: a.name }))]} />
+          </div>
+          <PeriodDropdown period={period.period} options={PERIODS} customStart={period.start} customEnd={period.end} onChange={choosePeriod} />
         </div>
         {filtered && (
-          <button type="button" onClick={() => setFilters(NO_FILTER)}
+          <button type="button" onClick={clearFilters}
             style={{ background: 'none', border: 'none', color: PRIMARY, fontSize: 15, fontWeight: 600, cursor: 'pointer', padding: 0, marginBottom: 12 }}>
             Effacer les filtres
           </button>

@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { FileSpreadsheet, FileText } from 'lucide-react'
+import { FileSpreadsheet } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Modal from '../ui/Modal'
 import { productService, apiError } from '../../services/productService'
 
 const PRIMARY = '#1E88E5'
 
-/** Export du stock ou des mouvements, avec les filtres affichés à l'écran, en Excel ou en CSV. */
+/** Export du stock ou des mouvements, avec les filtres affichés à l'écran, en Excel. */
 export default function ExportModal({ isOpen, onClose, what, params = {}, title, note }) {
   const [busy, setBusy] = useState('')
 
@@ -48,7 +48,6 @@ export default function ExportModal({ isOpen, onClose, what, params = {}, title,
     <Modal isOpen={isOpen} onClose={onClose} title={title} size="md">
       {note && <p style={{ margin: '0 0 14px', fontSize: 14, color: '#666', lineHeight: 1.5 }}>{note}</p>}
       {button('xlsx', 'Excel (.xlsx)', 'Colonnes mises en forme, prêt à ouvrir', FileSpreadsheet)}
-      {button('csv', 'CSV (.csv)', 'Fichier simple, lisible par tous les tableurs', FileText)}
     </Modal>
   )
 }

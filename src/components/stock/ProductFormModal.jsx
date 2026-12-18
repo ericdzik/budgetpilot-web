@@ -1,3 +1,4 @@
+import useCan from '../../hooks/useCan'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Camera, X } from 'lucide-react'
@@ -26,6 +27,10 @@ const asInput = (value) => (Number(value) ? String(Number(value)) : '')
 
 /** Fiche produit : création et modification. Le stock lui-même ne se règle jamais ici (il vient des mouvements). */
 export default function ProductFormModal({ isOpen, onClose, onSaved, onCategoriesChanged, product, categories = [] }) {
+  const can = useCan()
+  const seeSale = can('stock.see_sale_price')
+  const seeCost = can('stock.see_cost')
+  const seeProfit = seeCost && seeSale && can('stock.see_profit')
   const [form, setForm] = useState(EMPTY)
   const [packs, setPacks] = useState([])           // conditionnements (carton de 24…)
   const [otherUnit, setOtherUnit] = useState(false) // « Autre… » : l'unité se saisit librement
@@ -194,18 +199,18 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
 
           <div style={block}>
             <div style={twoColumns}>
-              <div>
+              {seeSale && <div>
                 <label style={label} htmlFor="product-sale">Prix de vente</label>
                 <input id="product-sale" style={field} inputMode="decimal" value={form.sale_price} onChange={set('sale_price')} placeholder="0" />
-              </div>
-              <div>
+              </div>}
+              {seeCost && <div>
                 <label style={label} htmlFor="product-cost">Prix d'achat</label>
                 <input id="product-cost" style={field} inputMode="decimal" value={form.purchase_price} onChange={set('purchase_price')} placeholder="0" />
-              </div>
+              </div>}
             </div>
-            {margin !== null && (
+            {seeProfit && margin !== null && (
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 10, padding: '9px 12px', borderRadius: 10, background: margin < 0 ? '#FFEBEE' : '#E3F2FD', fontSize: 15, color: '#000' }}>
-                <span>{margin < 0 ? 'Vous vendez à perte' : 'Marge par unité'}</span>
+                <span>{margin < 0 ? 'Vous vendez à perte' : 'Bénéfice par unité'}</span>
                 <strong style={{ color: margin < 0 ? '#C62828' : '#000' }}>{fmtMoney(margin)} · {Math.round((margin / sale) * 100)} %</strong>
               </div>
             )}
@@ -228,14 +233,14 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
                         <label style={label} htmlFor={`pack-factor-${i}`}>Contient ({form.unit || 'pièce'})</label>
                         <input id={`pack-factor-${i}`} style={field} inputMode="decimal" value={k.factor} onChange={update('factor')} placeholder="24" disabled={k.is_used} />
                       </div>
-                      <div>
+                      {seeSale && <div>
                         <label style={label} htmlFor={`pack-sale-${i}`}>Prix de vente</label>
                         <input id={`pack-sale-${i}`} style={field} inputMode="decimal" value={k.sale_price} onChange={update('sale_price')} placeholder={parseNumber(k.factor) > 1 && sale ? String(sale * parseNumber(k.factor)) : '0'} />
-                      </div>
-                      <div>
+                      </div>}
+                      {seeCost && <div>
                         <label style={label} htmlFor={`pack-cost-${i}`}>Prix d'achat</label>
                         <input id={`pack-cost-${i}`} style={field} inputMode="decimal" value={k.purchase_price} onChange={update('purchase_price')} placeholder={parseNumber(k.factor) > 1 && cost ? String(cost * parseNumber(k.factor)) : '0'} />
-                      </div>
+                      </div>}
                     </div>
                     {k.is_used
                       ? <p style={hint}>Déjà utilisé dans des factures ou des dépenses : son contenu ne peut plus changer.</p>

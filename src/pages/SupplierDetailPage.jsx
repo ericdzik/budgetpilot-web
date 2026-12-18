@@ -22,6 +22,7 @@ const day = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR') : 
 export default function SupplierDetailPage() {
   const { id } = useParams()
   const can = useCan()
+  const seeCost = can('stock.see_cost')
   const navigate = useNavigate()
   const [data, setData] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -61,7 +62,7 @@ export default function SupplierDetailPage() {
           </div>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 12 }}>
-          {[['Total acheté', purchasesLabel(s.purchases)], ['Achats', data.purchases_count], ['Dernier achat', day(data.last_purchase_at)]].map(([label, value]) => (
+          {[...(seeCost ? [['Total acheté', purchasesLabel(s.purchases)]] : []), ['Achats', data.purchases_count], ['Dernier achat', day(data.last_purchase_at)]].map(([label, value]) => (
             <div key={label} style={{ ...card, textAlign: 'center' }}>
               <div style={{ fontSize: 14, color: '#888' }}>{label}</div>
               <div style={{ fontSize: 22, fontWeight: 700, overflowWrap: 'anywhere' }}>{value}</div>
@@ -83,10 +84,11 @@ export default function SupplierDetailPage() {
             {data.products.map((p) => (
               <Link key={p.id} to={`/stock/${p.id}`} style={line}>
                 <span style={{ minWidth: 0 }}><b>{p.name}</b><br /><small style={{ color: '#888' }}>{p.track_stock ? `Stock : ${fmtQty(p.stock_quantity)} ${unitFor(p.stock_quantity, p.unit)}` : 'Service'}</small></span>
-                <span style={{ textAlign: 'right' }}><b>{supplierMoney(p.last_price, p.last_price_currency)}</b><br /><small style={{ color: '#888' }}>dernier prix</small></span>
+                {seeCost && <span style={{ textAlign: 'right' }}><b>{supplierMoney(p.last_price, p.last_price_currency)}</b><br /><small style={{ color: '#888' }}>dernier prix</small></span>}
               </Link>
             ))}
           </section>
+          {seeCost && (
           <section style={{ minWidth: 0 }}>
             <h3 style={{ fontSize: 17 }}>Historique des achats</h3>
             {data.expenses.length === 0 && <p style={{ color: '#888' }}>Aucun achat enregistré.</p>}
@@ -97,6 +99,7 @@ export default function SupplierDetailPage() {
               </Link>
             ))}
           </section>
+          )}
         </div>
 
         {can('suppliers.delete') && (

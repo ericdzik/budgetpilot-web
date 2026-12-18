@@ -27,6 +27,9 @@ export default function ProductDetailPage() {
   const can = useCan()
   const canWrite = can('products.write')
   const canDelete = can('products.delete')
+  const seeSale = can('stock.see_sale_price')
+  const seeCost = can('stock.see_cost')
+  const seeProfit = seeCost && can('stock.see_profit')
 
   const [product, setProduct] = useState(null)
   const [loadError, setLoadError] = useState('')
@@ -132,14 +135,17 @@ export default function ProductDetailPage() {
               <Identity product={product} />
               {product.track_stock && <StockCard product={product} canMove={can('stock.move') && !product.is_archived} onMove={setMovementType} onTransfer={() => setTransferOpen(true)} />}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
-                <PriceTile label="Prix de vente" value={fmtMoney(product.sale_price)} />
-                <PriceTile label="Prix d'achat" value={fmtMoney(product.purchase_price)} />
-                {product.track_stock && <PriceTile label="Valeur" value={fmtMoney(product.stock_value)} />}
+                {seeSale && <PriceTile label="Prix de vente" value={fmtMoney(product.sale_price)} />}
+                {seeCost && <PriceTile label="Prix d'achat" value={fmtMoney(product.purchase_price)} />}
+                {seeProfit && Number(product.sale_price) > 0 && Number(product.purchase_price) > 0 && (
+                  <PriceTile label="Bénéfice par unité" value={fmtMoney(Number(product.sale_price) - Number(product.purchase_price))} />
+                )}
+                {seeCost && product.track_stock && <PriceTile label="Valeur" value={fmtMoney(product.stock_value)} />}
               </div>
               {product.track_stock && (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
                   <PriceTile label="Total entré en stock" value={entered === null ? '…' : fmtQty(entered)} />
-                  <PriceTile label="Montant des entrées" value={entered === null ? '…' : enteredAmount(totals)} />
+                  {seeCost && <PriceTile label="Montant des entrées" value={entered === null ? '…' : enteredAmount(totals)} />}
                 </div>
               )}
             </div>

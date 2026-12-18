@@ -93,7 +93,7 @@ export default function ProductPicker({ onPick, linked, onUnlink, purchase = fal
                 onMouseEnter={(e) => { e.currentTarget.style.background = '#f4f9ff' }} onMouseLeave={(e) => { e.currentTarget.style.background = 'none' }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 600, color: '#111', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
-                  <div style={{ fontSize: 13, color: '#999' }}>{p.reference ? `${p.reference} · ` : ''}{purchase ? `achat ${fmtMoney(p.purchase_price)}` : fmtMoney(p.sale_price)} / {p.unit}</div>
+                  <div style={{ fontSize: 13, color: '#999' }}>{p.reference ? `${p.reference} · ` : ''}{purchase ? (can('stock.see_cost') ? `achat ${fmtMoney(p.purchase_price)} / ` : '') : `${fmtMoney(p.sale_price)} / `}{p.unit}</div>
                 </div>
                 {p.track_stock && (
                   <span style={{ fontSize: 13, fontWeight: 700, color: p.is_out_of_stock ? '#E53935' : p.is_low_stock ? '#E65100' : '#2E7D32', whiteSpace: 'nowrap' }}>

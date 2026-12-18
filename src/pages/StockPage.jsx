@@ -58,6 +58,8 @@ function SummaryTile({ label, value, onClick, active, icon }) {
 export default function StockPage() {
   const can = useCan()
   const canWrite = can('products.write')
+  const seeSale = can('stock.see_sale_price')
+  const seeCost = can('stock.see_cost')
   const narrow = useMediaQuery('(max-width: 600px)')
   const navigate = useNavigate()
   // Le filtre est dans l'adresse : on le retrouve en revenant d'une fiche produit
@@ -159,7 +161,7 @@ export default function StockPage() {
 
       <div style={{ flex: 1, overflowY: 'auto', background: BG_PAGE, padding: 24 }}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10, marginBottom: 16 }}>
-          <SummaryTile label="Valeur du stock" value={summary ? fmtMoney(summary.stock_value) : '…'} />
+          {seeCost && <SummaryTile label="Valeur du stock" value={summary ? fmtMoney(summary.stock_value) : '…'} />}
           <SummaryTile label="Ruptures" icon={iconOut} value={summary ? summary.out_of_stock_count : '…'} active={filter === 'out'} onClick={() => setFilter(filter === 'out' ? 'active' : 'out')} />
           <SummaryTile label="Stock faible" icon={iconLow} value={summary ? summary.low_stock_count : '…'} active={filter === 'low'} onClick={() => setFilter(filter === 'low' ? 'active' : 'low')} />
           <SummaryTile label="Produits au total" icon={iconTotal} value={summary ? summary.products_count : '…'} onClick={() => setFilter('active')} />
@@ -215,9 +217,9 @@ export default function StockPage() {
                   <th style={th}>Catégorie</th>
                   <th style={{ ...th, textAlign: 'right' }}>Stock</th>
                   <th style={th}>État</th>
-                  <th style={{ ...th, textAlign: 'right' }}>Prix d'achat</th>
-                  <th style={{ ...th, textAlign: 'right' }}>Prix de vente</th>
-                  <th style={{ ...th, textAlign: 'right' }}>Valeur</th>
+                  {seeCost && <th style={{ ...th, textAlign: 'right' }}>Prix d'achat</th>}
+                  {seeSale && <th style={{ ...th, textAlign: 'right' }}>Prix de vente</th>}
+                  {seeCost && <th style={{ ...th, textAlign: 'right' }}>Valeur</th>}
                   <th style={th} />
                 </tr>
               </thead>
@@ -241,9 +243,9 @@ export default function StockPage() {
                       {p.track_stock ? <>{fmtQty(p.stock_quantity)} <span style={{ fontWeight: 400, color: '#999', fontSize: 14 }}>{unitFor(p.stock_quantity, p.unit)}</span></> : '—'}
                     </td>
                     <td style={td}><StockBadge product={p} /></td>
-                    <td style={{ ...td, textAlign: 'right', color: '#666' }}>{fmtMoney(p.purchase_price)}</td>
-                    <td style={{ ...td, textAlign: 'right' }}>{fmtMoney(p.sale_price)}</td>
-                    <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>{p.track_stock ? fmtMoney(p.stock_value) : '—'}</td>
+                    {seeCost && <td style={{ ...td, textAlign: 'right', color: '#666' }}>{fmtMoney(p.purchase_price)}</td>}
+                    {seeSale && <td style={{ ...td, textAlign: 'right' }}>{fmtMoney(p.sale_price)}</td>}
+                    {seeCost && <td style={{ ...td, textAlign: 'right', fontWeight: 600 }}>{p.track_stock ? fmtMoney(p.stock_value) : '—'}</td>}
                     <td style={{ ...td, textAlign: 'right' }}><ChevronRight size={18} color="#bbb" /></td>
                   </tr>
                 ))}

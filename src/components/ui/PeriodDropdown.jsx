@@ -516,6 +516,7 @@ export default function PeriodDropdown({
   const [view, setView]             = useState('list') // 'list' | 'calendar'
   const [localStart, setLocalStart] = useState(customStart)
   const [localEnd,   setLocalEnd]   = useState(customEnd)
+  const [alignRight, setAlignRight] = useState(false)
   const ref = useRef(null)
 
   // Sync si les props changent depuis l'extérieur
@@ -547,7 +548,12 @@ export default function PeriodDropdown({
     <div ref={ref} style={{ position: 'relative' }}>
       {/* Bouton déclencheur */}
       <button
-        onClick={() => { setOpen(v => !v); setView('list') }}
+        onClick={() => {
+          // Près du bord droit, le panneau s'ouvre vers la gauche pour rester à l'écran
+          const box = ref.current.getBoundingClientRect()
+          setAlignRight(box.left + 320 > window.innerWidth && box.right >= 320)
+          setOpen(v => !v); setView('list')
+        }}
         style={{
           display: 'flex', alignItems: 'center', gap: 8,
           padding: '8px 16px', borderRadius: 20,
@@ -567,7 +573,8 @@ export default function PeriodDropdown({
       {/* Panneau déroulant */}
       {open && (
         <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', left: 0, zIndex: 300,
+          position: 'absolute', top: 'calc(100% + 8px)', zIndex: 300,
+          ...(alignRight ? { right: 0 } : { left: 0 }),
           backgroundColor: '#fff', borderRadius: 16,
           boxShadow: '0 8px 32px rgba(0,0,0,0.14)',
           padding: 8,

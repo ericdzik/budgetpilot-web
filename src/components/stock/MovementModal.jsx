@@ -1,3 +1,4 @@
+import useCan from '../../hooks/useCan'
 import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import Modal from '../ui/Modal'
@@ -16,6 +17,7 @@ const TITLES = { in: 'Entrée de stock', out: 'Sortie de stock', adjustment: 'Aj
  * La fenêtre n'est montée que le temps d'une saisie : les champs repartent toujours de zéro.
  */
 export default function MovementModal({ type, product, onClose, onSaved }) {
+  const seeCost = useCan()('stock.see_cost')
   const [quantity, setQuantity] = useState('')
   const [cost, setCost] = useState(() => (type === 'in' && Number(product.purchase_price) > 0 ? String(Number(product.purchase_price)) : ''))
   const [note, setNote] = useState('')
@@ -92,7 +94,7 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
           </>
         )}
 
-        {type === 'in' && (
+        {type === 'in' && seeCost && (
           <>
             <label style={label} htmlFor="movement-cost">Prix d'achat unitaire (facultatif)</label>
             <input id="movement-cost" style={field} inputMode="decimal" placeholder="0" value={cost} onChange={(e) => setCost(e.target.value)} />

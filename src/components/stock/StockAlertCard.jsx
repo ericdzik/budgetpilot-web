@@ -43,11 +43,13 @@ export default function StockAlertCard() {
       <Link to="/stock" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 18px 6px', textDecoration: 'none' }}>
         <span style={{ flex: 1, minWidth: 0, textAlign: 'center' }}>
           <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontSize: 14, fontWeight: 600, color: '#666' }}>
-            <Package size={16} color="#1E88E5" aria-hidden="true" /> Valeur du stock
+            <Package size={16} color="#1E88E5" aria-hidden="true" /> {can('stock.see_cost') ? 'Valeur du stock' : 'Stock'}
           </span>
+          {can('stock.see_cost') && (
           <span style={{ display: 'block', marginTop: 4, fontSize: 28, fontWeight: 800, color: '#000', overflowWrap: 'anywhere' }}>
             {formatAmountOnly(data.stock_value, activeCurrency)} <span style={{ fontSize: 14, fontWeight: 500, color: '#666' }}>{activeCurrency}</span>
           </span>
+          )}
         </span>
         <ChevronRight size={20} color="#1E88E5" style={{ flexShrink: 0 }} />
       </Link>
@@ -60,7 +62,7 @@ export default function StockAlertCard() {
               </Link>
             ))}
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 2, fontSize: 13, color: '#555' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '4px 16px', marginTop: 2, fontSize: 13, color: '#555' }}>
             {segments.map(([n, st, , label]) => (
               <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ width: 8, height: 8, borderRadius: '50%', background: st.color, flexShrink: 0 }} />{n} {label}
@@ -69,7 +71,7 @@ export default function StockAlertCard() {
           </div>
         </div>
       ) : (
-        <div style={{ padding: '0 18px 16px', fontSize: 13, color: '#555' }}>{data.products_count} produit{data.products_count > 1 ? 's' : ''}</div>
+        <div style={{ padding: '0 18px 16px', fontSize: 13, color: '#555', textAlign: 'center' }}>{data.products_count} produit{data.products_count > 1 ? 's' : ''}</div>
       )}
     </div>
   )
