@@ -18,7 +18,7 @@ export default function MovementRow({ movement, title, unit }) {
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 16, fontWeight: 600, color: '#000', overflowWrap: 'anywhere' }}>{title || movementLabel(movement)}</div>
-        <div style={{ fontSize: 14, color: '#888', overflowWrap: 'anywhere' }}>{[title && movementLabel(movement), movement.location && movement.location !== 'Principal' && movement.reason !== 'transfer' ? movement.location : null, shortDate(movement.created_at), movement.author].filter(Boolean).join(' · ')}</div>
+        <div style={{ fontSize: 14, color: '#888', overflowWrap: 'anywhere' }}>{[title && movementLabel(movement), shortDate(movement.created_at), movement.author].filter(Boolean).join(' · ')}</div>
         {movement.note && <div style={{ fontSize: 14, color: '#555', overflowWrap: 'anywhere' }}>{movement.note}</div>}
         {a && (
           <div style={{ fontSize: 14, color: '#555', overflowWrap: 'anywhere' }}>

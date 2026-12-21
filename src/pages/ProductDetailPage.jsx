@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Package, Wrench, Pencil, Archive, ArchiveRestore, Trash2, ArrowDownLeft, ArrowUpRight, SlidersHorizontal, History, ArrowLeftRight } from 'lucide-react'
+import { ArrowLeft, Package, Wrench, Pencil, Archive, ArchiveRestore, Trash2, ArrowDownLeft, ArrowUpRight, SlidersHorizontal, History } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Header from '../components/layout/Header'
 import Spinner from '../components/ui/Spinner'
@@ -8,7 +8,6 @@ import EmptyState from '../components/ui/EmptyState'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import ProductFormModal from '../components/stock/ProductFormModal'
 import MovementModal from '../components/stock/MovementModal'
-import TransferModal from '../components/stock/TransferModal'
 import MovementRow from '../components/stock/MovementRow'
 import MovementTotals from '../components/stock/MovementTotals'
 import stockStatus from '../components/stock/stockStatus'
@@ -40,7 +39,6 @@ export default function ProductDetailPage() {
   const [loadingMovements, setLoadingMovements] = useState(true)
   const [categories, setCategories] = useState([])
   const [movementType, setMovementType] = useState(null)
-  const [transferOpen, setTransferOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [confirm, setConfirm] = useState(null)    // { title, message, label, color, action }
@@ -133,7 +131,7 @@ export default function ProductDetailPage() {
           <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'stretch', gap: 16 }}>
             <div style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Identity product={product} />
-              {product.track_stock && <StockCard product={product} canMove={can('stock.move') && !product.is_archived} onMove={setMovementType} onTransfer={() => setTransferOpen(true)} />}
+              {product.track_stock && <StockCard product={product} canMove={can('stock.move') && !product.is_archived} onMove={setMovementType} />}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
                 {seeSale && <PriceTile label="Prix de vente" value={fmtMoney(product.sale_price)} />}
                 {seeCost && <PriceTile label="Prix d'achat" value={fmtMoney(product.purchase_price)} />}
@@ -181,10 +179,6 @@ export default function ProductDetailPage() {
             <MovementModal key={movementType} type={movementType} product={product} onClose={() => setMovementType(null)}
               onSaved={(updated) => { setProduct(updated); loadMovements(1) }} />
           )}
-          {transferOpen && (
-            <TransferModal product={product} onClose={() => setTransferOpen(false)}
-              onSaved={(updated) => { setProduct(updated); loadMovements(1) }} />
-          )}
           <ProductFormModal isOpen={formOpen} onClose={() => setFormOpen(false)} product={product} categories={categories}
             onSaved={() => { loadProduct(); loadMovements(1) }} onCategoriesChanged={() => { loadCategories(); loadProduct() }} />
         </>
@@ -229,7 +223,7 @@ function Identity({ product }) {
   )
 }
 
-function StockCard({ product, canMove, onMove, onTransfer }) {
+function StockCard({ product, canMove, onMove }) {
   const quantity = Number(product.stock_quantity)
   const min = Number(product.min_stock)
   const status = stockStatus(product)
@@ -253,22 +247,11 @@ function StockCard({ product, canMove, onMove, onTransfer }) {
           <div style={{ marginTop: 8, fontSize: 14, color: '#888' }}>Seuil d'alerte : {fmtQty(min)} {unitFor(min, product.unit)}</div>
         </>
       )}
-      {product.locations?.length > 1 && (
-        <div style={{ marginTop: 18, textAlign: 'left', borderTop: '1px solid #ECEFF1', paddingTop: 10 }}>
-          {product.locations.map((l) => (
-            <div key={l.location_id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '4px 0', fontSize: 15, color: '#000' }}>
-              <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.name}</span>
-              <strong>{fmtQty(l.quantity)} {unitFor(l.quantity, product.unit)}</strong>
-            </div>
-          ))}
-        </div>
-      )}
       {canMove && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 28 }}>
+        <div style={{ display: 'flex', gap: 10, marginTop: 28 }}>
           <MoveButton icon={ArrowDownLeft} primary onClick={() => onMove('in')}>Entrée</MoveButton>
           <MoveButton icon={ArrowUpRight} onClick={() => onMove('out')}>Sortie</MoveButton>
           <MoveButton icon={SlidersHorizontal} onClick={() => onMove('adjustment')}>Ajuster</MoveButton>
-          {product.locations?.length > 1 && <MoveButton icon={ArrowLeftRight} onClick={onTransfer}>Transférer</MoveButton>}
         </div>
       )}
     </div>
@@ -277,7 +260,7 @@ function StockCard({ product, canMove, onMove, onTransfer }) {
 
 function MoveButton({ icon: Icon, primary, onClick, children }) {
   return (
-    <button onClick={onClick} style={{ flex: '1 1 80px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '16px 0', borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 15, fontWeight: 600, background: primary ? PRIMARY : '#F1F3F5', color: primary ? '#fff' : '#222' }}>
+    <button onClick={onClick} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '16px 0', borderRadius: 12, border: 'none', cursor: 'pointer', fontSize: 15, fontWeight: 600, background: primary ? PRIMARY : '#F1F3F5', color: primary ? '#fff' : '#222' }}>
       <Icon size={20} /> {children}
     </button>
   )

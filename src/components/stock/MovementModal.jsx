@@ -22,17 +22,12 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
   const [cost, setCost] = useState(() => (type === 'in' && Number(product.purchase_price) > 0 ? String(Number(product.purchase_price)) : ''))
   const [note, setNote] = useState('')
   const [reason, setReason] = useState(type === 'in' ? 'purchase' : 'sale') // les cas les plus courants
-  const locations = product.locations || []
-  const several = locations.length > 1
-  // Une sortie part d'un dépôt qui en contient ; une entrée arrive par défaut au dépôt principal
-  const [locationId, setLocationId] = useState(() => (type === 'in' ? locations.find((l) => l.is_default) : locations.find((l) => Number(l.quantity) > 0) || locations.find((l) => l.is_default))?.location_id ?? null)
-  const here = several ? Number(locations.find((l) => l.location_id === locationId)?.quantity ?? 0) : Number(product.stock_quantity)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const isAdjustment = type === 'adjustment'
 
   const value = parseNumber(quantity)
-  const difference = isAdjustment && value !== null ? value - here : null
+  const difference = isAdjustment && value !== null ? value - Number(product.stock_quantity) : null
   const same = difference !== null && Math.abs(difference) < 0.0005
 
   const submit = async (e) => {
@@ -47,7 +42,6 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
     const unitCost = type === 'in' ? parseNumber(cost) : null
     if (unitCost > 0) data.unit_cost = unitCost
     if (note.trim()) data.note = note.trim()
-    if (several && locationId) data.location_id = locationId
 
     setSaving(true); setError('')
     try {
@@ -62,15 +56,6 @@ export default function MovementModal({ type, product, onClose, onSaved }) {
     <Modal isOpen onClose={onClose} title={TITLES[type]} size="md">
       <form onSubmit={submit}>
         <p style={{ margin: 0, fontSize: 15, color: '#555' }}>{product.name} · en stock : {fmtQty(product.stock_quantity)} {unitFor(product.stock_quantity, product.unit)}</p>
-
-        {several && (
-          <>
-            <span style={label}>Dépôt</span>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {locations.map((l) => <Chip key={l.location_id} selected={locationId === l.location_id} onClick={() => { setLocationId(l.location_id); setError('') }}>{l.name} · {fmtQty(l.quantity)}</Chip>)}
-            </div>
-          </>
-        )}
 
         <label style={label} htmlFor="movement-quantity">{isAdjustment ? 'Quantité comptée' : 'Quantité'} ({product.unit})</label>
         <input id="movement-quantity" style={{ ...field, fontSize: 19, fontWeight: 600 }} inputMode="decimal" autoFocus placeholder="0"
