@@ -1,12 +1,14 @@
 import useCan from '../../hooks/useCan'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Camera, X } from 'lucide-react'
+import { Shapes, X } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Modal from '../ui/Modal'
 import CustomSelect from '../ui/CustomSelect'
 import Chip from './Chip'
 import CategoriesModal from './CategoriesModal'
+import ProductThumb from './ProductThumb'
+import IconPickerModal from './IconPickerModal'
 import SupplierSelect from '../supplier/SupplierSelect'
 import { productService, parseNumber, fmtMoney, apiError, unitFor } from '../../services/productService'
 
@@ -34,13 +36,14 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
   const [form, setForm] = useState(EMPTY)
   const [packs, setPacks] = useState([])           // conditionnements (carton de 24…)
   const [otherUnit, setOtherUnit] = useState(false) // « Autre… » : l'unité se saisit librement
-  const [photo, setPhoto] = useState(null)          // nouveau fichier choisi
-  const [removePhoto, setRemovePhoto] = useState(false)
+  const [removePhoto, setRemovePhoto] = useState(false)   // la photo d'un produit existant est retirée
+  const [icon, setIcon] = useState(null)
+  const [iconColor, setIconColor] = useState(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [limitReached, setLimitReached] = useState(false)
-  const fileRef = useRef(null)
   const editing = !!product
 
   useEffect(() => {
@@ -54,12 +57,11 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
     setForm(next)
     setPacks((product?.units || []).map((u) => ({ id: u.id, name: u.name, factor: asInput(u.factor), sale_price: asInput(u.sale_price), purchase_price: asInput(u.purchase_price), is_used: !!u.is_used })))
     setOtherUnit(!unitsFor(next.track_stock).includes(next.unit))
-    setError(''); setLimitReached(false); setPhoto(null); setRemovePhoto(false); setSaving(false); setCategoriesOpen(false)
+    setError(''); setLimitReached(false); setRemovePhoto(false); setIcon(product?.icon || null); setIconColor(product?.icon_color || null); setPickerOpen(false); setSaving(false); setCategoriesOpen(false)
   }, [isOpen, product])
 
-  const filePreview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo])
-  useEffect(() => () => { if (filePreview) URL.revokeObjectURL(filePreview) }, [filePreview])
-  const previewUrl = filePreview || (!removePhoto ? product?.photo_url : null)
+  const hasPhoto = !!product?.photo_url && !removePhoto
+  const thumb = { photo_url: hasPhoto ? product.photo_url : null, icon, icon_color: iconColor, track_stock: form.track_stock }
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
@@ -97,8 +99,9 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
       track_stock: form.track_stock,
       min_stock: form.track_stock ? (parseNumber(form.min_stock) || 0) : 0,
     }
-    if (photo) data.photo = photo
-    else if (removePhoto) data.remove_photo = true
+    data.icon = icon
+    data.icon_color = icon ? iconColor : null
+    if (removePhoto) data.remove_photo = true
 
     try {
       const res = editing ? await productService.update(product.id, data) : await productService.create(data)
@@ -151,20 +154,20 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: 14 }}>
-            <button type="button" onClick={() => fileRef.current?.click()} title="Choisir une photo"
-              style={{ width: 92, height: 92, borderRadius: 28, border: 'none', background: '#E3F2FD', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', overflow: 'hidden', padding: 0 }}>
-              {previewUrl ? <img src={previewUrl} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Camera size={30} color={PRIMARY} />}
+            <button type="button" onClick={() => setPickerOpen(true)} title="Choisir une icône" style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer' }}>
+              <ProductThumb product={thumb} size={92} radius={28} />
             </button>
-            <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { setPhoto(e.target.files?.[0] || null); setRemovePhoto(false) }} />
             <div style={{ display: 'flex', gap: 14, marginTop: 8 }}>
-              <button type="button" onClick={() => fileRef.current?.click()} style={linkButton(PRIMARY)}>{previewUrl ? 'Changer la photo' : 'Ajouter une photo'}</button>
-              {previewUrl && (
-                <button type="button" onClick={() => { setPhoto(null); setRemovePhoto(true); if (fileRef.current) fileRef.current.value = '' }} style={linkButton('#E53935')}>
+              <button type="button" onClick={() => setPickerOpen(true)} style={linkButton(PRIMARY)}><Shapes size={14} /> {icon || hasPhoto ? "Changer l'icône" : 'Choisir une icône'}</button>
+              {(icon || hasPhoto) && (
+                <button type="button" onClick={() => { setIcon(null); setIconColor(null); if (product?.photo_url) setRemovePhoto(true) }} style={linkButton('#E53935')}>
                   <X size={13} /> Retirer
                 </button>
               )}
             </div>
           </div>
+          <IconPickerModal isOpen={pickerOpen} onClose={() => setPickerOpen(false)} icon={icon} color={iconColor}
+            onPick={(name, color) => { setIcon(name); setIconColor(color); if (product?.photo_url) setRemovePhoto(true); setPickerOpen(false) }} />
 
           <div style={block}>
             <label style={label} htmlFor="product-name">{form.track_stock ? 'Nom du produit *' : 'Nom du service *'}</label>
@@ -199,13 +202,13 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
 
           <div style={block}>
             <div style={twoColumns}>
-              {seeSale && <div>
-                <label style={label} htmlFor="product-sale">Prix de vente</label>
-                <input id="product-sale" style={field} inputMode="decimal" value={form.sale_price} onChange={set('sale_price')} placeholder="0" />
-              </div>}
               {seeCost && <div>
                 <label style={label} htmlFor="product-cost">Prix d'achat</label>
                 <input id="product-cost" style={field} inputMode="decimal" value={form.purchase_price} onChange={set('purchase_price')} placeholder="0" />
+              </div>}
+              {seeSale && <div>
+                <label style={label} htmlFor="product-sale">Prix de vente</label>
+                <input id="product-sale" style={field} inputMode="decimal" value={form.sale_price} onChange={set('sale_price')} placeholder="0" />
               </div>}
             </div>
             {seeProfit && margin !== null && (
@@ -233,13 +236,13 @@ export default function ProductFormModal({ isOpen, onClose, onSaved, onCategorie
                         <label style={label} htmlFor={`pack-factor-${i}`}>Contient ({form.unit || 'pièce'})</label>
                         <input id={`pack-factor-${i}`} style={field} inputMode="decimal" value={k.factor} onChange={update('factor')} placeholder="24" disabled={k.is_used} />
                       </div>
-                      {seeSale && <div>
-                        <label style={label} htmlFor={`pack-sale-${i}`}>Prix de vente</label>
-                        <input id={`pack-sale-${i}`} style={field} inputMode="decimal" value={k.sale_price} onChange={update('sale_price')} placeholder={parseNumber(k.factor) > 1 && sale ? String(sale * parseNumber(k.factor)) : '0'} />
-                      </div>}
                       {seeCost && <div>
                         <label style={label} htmlFor={`pack-cost-${i}`}>Prix d'achat</label>
                         <input id={`pack-cost-${i}`} style={field} inputMode="decimal" value={k.purchase_price} onChange={update('purchase_price')} placeholder={parseNumber(k.factor) > 1 && cost ? String(cost * parseNumber(k.factor)) : '0'} />
+                      </div>}
+                      {seeSale && <div>
+                        <label style={label} htmlFor={`pack-sale-${i}`}>Prix de vente</label>
+                        <input id={`pack-sale-${i}`} style={field} inputMode="decimal" value={k.sale_price} onChange={update('sale_price')} placeholder={parseNumber(k.factor) > 1 && sale ? String(sale * parseNumber(k.factor)) : '0'} />
                       </div>}
                     </div>
                     {k.is_used

@@ -1,6 +1,7 @@
+import ProductThumb from '../components/stock/ProductThumb'
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Package, Wrench, Pencil, Archive, ArchiveRestore, Trash2, ArrowDownLeft, ArrowUpRight, SlidersHorizontal, History, ArrowLeftRight } from 'lucide-react'
+import { ArrowLeft, Package, Pencil, Archive, ArchiveRestore, Trash2, ArrowDownLeft, ArrowUpRight, SlidersHorizontal, History, ArrowLeftRight } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Header from '../components/layout/Header'
 import Spinner from '../components/ui/Spinner'
@@ -213,13 +214,10 @@ function MenuItem({ icon: Icon, color, textColor, onClick, children }) {
 
 function Identity({ product }) {
   const status = stockStatus(product)
-  const Fallback = product.track_stock ? Package : Wrench
   const details = [product.reference, product.category?.name].filter(Boolean).join(' · ')
   return (
     <div style={{ ...card, display: 'flex', alignItems: 'center', gap: 16 }}>
-      <div style={{ width: 72, height: 72, borderRadius: 14, background: '#E3F2FD', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-        {product.photo_url ? <img src={product.photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <Fallback size={30} color={PRIMARY} />}
-      </div>
+      <ProductThumb product={product} size={72} radius={14} />
       <div style={{ minWidth: 0 }}>
         <div style={{ fontSize: 19, fontWeight: 700, color: '#000', overflowWrap: 'anywhere' }}>{product.name}</div>
         {details && <div style={{ fontSize: 15, color: '#888' }}>{details}</div>}
