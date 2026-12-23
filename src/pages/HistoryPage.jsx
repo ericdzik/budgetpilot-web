@@ -97,9 +97,12 @@ function CtxItem({ icon, label, onClick, color, danger }) {
   )
 }
 
+// Produits remis en stock, en clair : « Eau minérale : +24 pièce »
+const formatRestocked = (lines) => lines.map((l) => `${l.name} : +${Number(l.quantity).toLocaleString('fr-FR')}${l.unit ? ' ' + l.unit : ''}`)
+
 // ─── Composant carte item ─────────────────────────────────────────────────────
 
-function HistoryCard({ item, type, onRefresh, onSilentRefresh }) {
+function HistoryCard({ item, type, onRefresh, onSilentRefresh, onDeleted }) {
   const can = useCan()
   const showMilestones = useCelebrationStore((s) => s.showMilestones)
   const navigate = useNavigate()
@@ -168,20 +171,37 @@ function HistoryCard({ item, type, onRefresh, onSilentRefresh }) {
   }
 
   const handleDelete = async () => {
+    const isInvoice = type === 'invoices'
+    let restocked = []
+    if (isInvoice) {
+      try { restocked = (await api.get(`/documents/${item.id}/stock-impact`)).data.restocked || [] } catch { restocked = [] }
+    }
+    const lines = formatRestocked(restocked)
     setConfirmDialog({
       title: 'Supprimer cet élément ?',
-      message: 'Cette action est irréversible.',
-      icon: 'delete',
+      message: lines.length ? (
+        <>
+          <div>Cette action est irréversible.</div>
+          <div style={{ marginTop: 12, fontWeight: 600, color: '#333' }}>Le stock sera mis à jour : les produits de cette facture seront remis en stock.</div>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', fontSize: 17, color: '#333' }}>
+            {lines.map((l) => <li key={l} style={{ padding: '4px 0' }}>{l}</li>)}
+          </ul>
+        </>
+      ) : 'Cette action est irréversible.',
+      icon: lines.length ? 'warning' : 'delete',
       confirmLabel: 'Supprimer',
       confirmColor: '#1E88E5',
       onConfirm: async () => {
         setConfirmDialog(null)
         try {
-          if (type === 'invoices' || type === 'quotes') await api.delete(`/documents/${item.id}`)
+          let back = []
+          if (type === 'invoices' || type === 'quotes') back = (await api.delete(`/documents/${item.id}`)).data?.restocked || []
           else if (type === 'expenses') await api.delete(`/expenses/${item.id}`)
           else await api.delete(`/revenues/${item.id}`)
-          toast.success('Supprimé')
           onRefresh()
+          // La carte disparaît avec la liste : la confirmation est affichée par la page
+          if (isInvoice) onDeleted?.(back)
+          else toast.success('Supprimé')
         } catch (err) { toast.error(err.response?.data?.message || 'Erreur lors de la suppression') }
       }
     })
@@ -756,6 +776,8 @@ function HistoryCard({ item, type, onRefresh, onSilentRefresh }) {
           icon={confirmDialog.icon}
           confirmLabel={confirmDialog.confirmLabel}
           confirmColor={confirmDialog.confirmColor}
+          cancelLabel={confirmDialog.cancelLabel}
+          hideCancel={confirmDialog.hideCancel}
           onConfirm={confirmDialog.onConfirm}
           onCancel={() => setConfirmDialog(null)}
         />
@@ -793,6 +815,9 @@ const MONTHS = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sept','Oct
 
 export default function HistoryPage() {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const can = useCan()
+  const [deletedInvoice, setDeletedInvoice] = useState(null) // produits remis en stock par la facture supprimée
   const initialTab    = searchParams.get('tab')    || 'invoices'
   const initialFilter = searchParams.get('filter') || 'all'
   const clientIdFilter = searchParams.get('client_id') || null
@@ -1151,13 +1176,38 @@ export default function HistoryPage() {
                   {month}
                 </div>
                 {monthItems.map(item => (
-                  <HistoryCard key={item.id} item={item} type={activeTab} onRefresh={load} onSilentRefresh={() => load(true)} />
+                  <HistoryCard key={item.id} item={item} type={activeTab} onRefresh={load} onSilentRefresh={() => load(true)} onDeleted={setDeletedInvoice} />
                 ))}
               </div>
             ))}
           </>
         )}
       </div>
+
+      {deletedInvoice && (() => {
+        const done = formatRestocked(deletedInvoice)
+        const toStock = done.length > 0 && can('products.view')
+        return (
+          <ConfirmDialog
+            open={true}
+            icon="success"
+            title="Facture supprimée"
+            message={done.length ? (
+              <>
+                <div>La facture a bien été supprimée. Ces produits sont revenus en stock :</div>
+                <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', fontSize: 17, color: '#333' }}>
+                  {done.map((l) => <li key={l} style={{ padding: '4px 0' }}>{l}</li>)}
+                </ul>
+              </>
+            ) : 'La facture a bien été supprimée.'}
+            confirmLabel={toStock ? 'Voir le stock' : 'Fermer'}
+            cancelLabel="Fermer"
+            hideCancel={!toStock}
+            onConfirm={() => { setDeletedInvoice(null); if (toStock) navigate('/stock') }}
+            onCancel={() => setDeletedInvoice(null)}
+          />
+        )
+      })()}
 
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
