@@ -73,6 +73,7 @@ const NAV_ITEMS = [
 const DEV_NAV_ITEMS = [
   { to: '/admin/activation', label: 'Activation', icon: Icons.banners },
   { to: '/admin/payments-access', label: 'Paiements', icon: Icons.payments },
+  { to: '/admin/products-tracker', label: 'Suivi produits', icon: Icons.banners },
   { to: '/admin/push', label: 'Notifications push', icon: Icons.push },
   { to: '/admin/report', label: 'Rapport Excel', icon: Icons.report },
 ]

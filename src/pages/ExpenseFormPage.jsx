@@ -6,6 +6,12 @@ import api from '../config/api'
 import { EXPENSE_CATEGORIES } from '../config/constants'
 import useCurrencyStore, { ALL_CURRENCIES, formatAmount } from '../store/currencyStore'
 import UserBadge from '../components/ui/UserBadge'
+import ProductPicker from '../components/stock/ProductPicker'
+import LineUnitChips from '../components/stock/LineUnitChips'
+import SupplierSelect from '../components/supplier/SupplierSelect'
+import { supplierService } from '../services/supplierService'
+import { apiError } from '../services/productService'
+import useCan from '../hooks/useCan'
 import FloatInput from '../components/ui/FloatInput'
 import PhoneInputField from '../components/ui/PhoneInputField'
 import CustomSelect from '../components/ui/CustomSelect'
@@ -40,6 +46,8 @@ function newItem() {
     quantity: '',
     unit_price: '',
     total_price: 0,
+    product_id: null, // produit du catalogue acheté : la quantité entre en stock
+    unit_id: null,    // conditionnement acheté (carton…), null = unité de base
     _manualFields: [],
   }
 }
@@ -52,6 +60,8 @@ export default function ExpenseFormPage() {
   const isEditing = !!id
   const pageTitle = isEditing ? 'Modifier la dépense' : 'Créer une nouvelle dépense'
   const { activeCurrency } = useCurrencyStore()
+  const can = useCan()
+  const canMoveStock = can('stock.move')
 
   const today = new Date().toISOString().slice(0, 10)
 
@@ -69,6 +79,7 @@ export default function ExpenseFormPage() {
   const [clientNif,     setClientNif]     = useState('')
   const [clientAddress, setClientAddress] = useState('')
   const [clientSector,  setClientSector]  = useState('')
+  const [createCard,    setCreateCard]    = useState(false)
 
   // Autocomplétion
   const [suggestions,     setSuggestions]     = useState([])
@@ -136,6 +147,32 @@ export default function ExpenseFormPage() {
       return updated
     }))
   }
+  // Le coût du catalogue est dans la devise de l'entreprise : on ne le recopie pas dans une autre devise
+  // Le fournisseur du produit est proposé tant qu'aucun vendeur n'est saisi
+  const pickProduct = (itemId, product) => {
+    if (product.supplier && !clientName.trim()) fillContact(product.supplier)
+    applyProduct(itemId, product)
+  }
+  const applyProduct = (itemId, product) => setItems((prev) => prev.map((it) => {
+    if (it.id !== itemId) return it
+    const quantity = Number(it.quantity) || 1
+    const cost = expCurrency === activeCurrency ? Number(product.purchase_price) || 0 : 0
+    return {
+      ...it, product_id: product.id, unit_id: null, _product: product, description: product.name, quantity,
+      ...(cost > 0 ? { unit_price: cost, total_price: quantity * cost, _manualFields: ['qty', 'price'] } : {}),
+    }
+  }))
+  // Conditionnement acheté : le prix proposé est celui du conditionnement, ou le coût de l'unité × son contenu
+  const applyUnit = (itemId, unit) => setItems((prev) => prev.map((it) => {
+    if (it.id !== itemId) return it
+    const base = expCurrency === activeCurrency ? Number(it._product?.purchase_price) || 0 : 0
+    const cost = unit ? (expCurrency === activeCurrency ? Number(unit.purchase_price) || base * Number(unit.factor) : 0) : base
+    const quantity = Number(it.quantity) || 1
+    return { ...it, unit_id: unit?.id || null, ...(cost > 0 ? { unit_price: cost, total_price: quantity * cost, _manualFields: ['qty', 'price'] } : {}) }
+  }))
+  const unlinkProduct = (itemId) =>
+    setItems((prev) => prev.map((it) => it.id === itemId ? { ...it, product_id: null, unit_id: null, _product: null } : it))
+
   const removeItem = (itemId) =>
     setItems((prev) => prev.filter((it) => it.id !== itemId))
   const addItem = () => setItems((prev) => [...prev, newItem()])
@@ -178,7 +215,9 @@ export default function ExpenseFormPage() {
     searchContacts(e.target.value)
   }
 
-  const handleSelectSuggestion = (c) => {
+  const handleSelectSuggestion = (c) => fillContact(c)
+
+  function fillContact(c) {
     setClientName(c.name ?? '')
     setClientEmail(c.email ?? '')
     setClientPhone(c.phone ?? '')
@@ -228,6 +267,9 @@ export default function ExpenseFormPage() {
             quantity: qty,
             unit_price: price,
             total_price: qty * price,
+            product_id: it.product_id ?? null,
+            unit_id: it.unit_id ?? null,
+            _product: it.product ?? null,
             _manualFields: ['qty', 'price'],
           }
         }))
@@ -253,6 +295,22 @@ export default function ExpenseFormPage() {
   }
 
   // ── Soumission ──
+  // Case cochée : la fiche est créée avec les informations de la dépense, une fois celle-ci enregistrée
+  const saveSupplierCard = async () => {
+    const name = clientName.trim()
+    if (!createCard || !name) return
+    try {
+      // La fiche existe déjà : la dépense s'y rattache seule
+      if ((await supplierService.duplicates({ name })).data.duplicates.some((d) => d.field === 'name')) return
+      await supplierService.create({
+        name, phone: clientPhone.trim() || null, email: clientEmail.trim() || null, address: clientAddress.trim() || null,
+        registration: clientNif.trim() || null, sector: clientSector || null,
+      })
+    } catch (err) {
+      toast.error(`La dépense est enregistrée, mais pas la fiche fournisseur : ${apiError(err)}`, { duration: 8000 })
+    }
+  }
+
   const handleSubmit = async () => {
     if (!clientName.trim()) { toast.error('Le nom du fournisseur est obligatoire'); return }
     for (const it of items) {
@@ -282,6 +340,9 @@ export default function ExpenseFormPage() {
         supplier_registration: clientNif.trim() || null,
         supplier_sector:  clientSector || null,
         items: items.map((it) => ({
+          // Toujours envoyé, même vide : le serveur sait ainsi que la ligne n'est plus liée
+          product_id:  it.product_id ?? null,
+          unit_id:     it.product_id ? (it.unit_id ?? null) : null,
           description: it.description.trim(),
           category:    it.category,
           quantity:    Number(it.quantity) || 1,
@@ -297,6 +358,7 @@ export default function ExpenseFormPage() {
         await api.post('/expenses', payload)
         toast.success('Dépense créée avec succès')
       }
+      await saveSupplierCard()
       navigate('/history?tab=expenses')
     } catch (err) {
       const msg = err.response?.data?.message ?? 'Une erreur est survenue'
@@ -388,6 +450,9 @@ export default function ExpenseFormPage() {
         {/* ── Informations client ── */}
         <div style={{ marginBottom: '28px', overflow: 'visible' }}>
           <p style={sectionTitle}>Informations client</p>
+          <div style={{ maxWidth: 420, marginBottom: 12 }}>
+            <SupplierSelect placeholder="Choisir un fournisseur enregistré" value="" onPick={(s) => s && fillContact(s)} />
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             {/* Nom avec autocomplétion */}
             <div style={{ position: 'relative', zIndex: 50 }} ref={suggestionsRef}>
@@ -424,6 +489,12 @@ export default function ExpenseFormPage() {
               placeholder="Secteur d'activité"
             />
           </div>
+          {can('suppliers.write') && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, fontSize: 15, cursor: 'pointer' }}>
+              <input type="checkbox" checked={createCard} onChange={(e) => setCreateCard(e.target.checked)} style={{ width: 18, height: 18, accentColor: '#1E88E5', flexShrink: 0 }} />
+              Créer la fiche fournisseur avec ces informations
+            </label>
+          )}
         </div>
 
         {/* ── Produits ou services ── */}
@@ -459,6 +530,13 @@ export default function ExpenseFormPage() {
                     onChange={(e) => updateItem(it.id, 'description', e.target.value)}
                     style={inputStyle}
                   />
+                  {(canMoveStock || it.product_id) && (
+                    <ProductPicker purchase canUnlink={canMoveStock}
+                      linked={it.product_id ? (it._product || {}) : null}
+                      onPick={(product) => pickProduct(it.id, product)}
+                      onUnlink={() => unlinkProduct(it.id)} />
+                  )}
+                  {it.product_id && <LineUnitChips verb="Acheté en" product={it._product} unitId={it.unit_id} onChange={(u) => applyUnit(it.id, u)} />}
                 </div>
                 <div>
                   <label style={labelStyle}>Catégorie</label>

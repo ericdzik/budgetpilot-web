@@ -17,6 +17,7 @@ import StartChecklistCard from '../components/gamification/StartChecklistCard'
 import FinancialHealthCard from '../components/gamification/FinancialHealthCard'
 import NotificationBell from '../components/gamification/NotificationBell'
 import useCan from '../hooks/useCan'
+import StockAlertCard from '../components/stock/StockAlertCard'
 import { useActiveCompany } from '../store/companyStore'
 
 // ─── Flags de session (hors React, persistants pendant la session) ────────────
@@ -242,6 +243,8 @@ export default function DashboardPage() {
           </div>
         ) : (
           <>
+            <StockAlertCard />
+
             {/* ── Gamification : checklist de démarrage + santé financière ── */}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
               <StartChecklistCard />

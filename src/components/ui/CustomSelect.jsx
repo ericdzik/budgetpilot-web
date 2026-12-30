@@ -13,7 +13,7 @@ const PRIMARY = '#1E88E5'
  *  - required: bool
  *  - placeholder: string
  */
-export default function CustomSelect({ value, onChange, options = [], label, required, placeholder = 'Sélectionner' }) {
+export default function CustomSelect({ value, onChange, options = [], label, required, placeholder = 'Sélectionner', fontSize = '14px' }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
 
@@ -46,12 +46,12 @@ export default function CustomSelect({ value, onChange, options = [], label, req
           borderRadius: '10px',
           border: '1px solid #e0e0e0',
           backgroundColor: '#fff',
-          fontSize: '14px', fontWeight: '500', color: '#111',
+          fontSize, fontWeight: '500', color: '#111',
           cursor: 'pointer', outline: 'none',
           textAlign: 'left',
         }}
       >
-        {selectedLabel}
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{selectedLabel}</span>
         <ChevronDown
           size={15}
           color={PRIMARY}
@@ -65,7 +65,7 @@ export default function CustomSelect({ value, onChange, options = [], label, req
           position: 'absolute', top: 'calc(100% + 6px)', left: 0, right: 0, zIndex: 9999,
           backgroundColor: '#fff', borderRadius: '12px',
           boxShadow: '0 8px 32px rgba(0,0,0,0.14)',
-          padding: '6px',
+          padding: '6px', maxHeight: 280, overflowY: 'auto',
           border: '1px solid #f0f0f0',
         }}>
           {options.map(opt => (
@@ -78,7 +78,7 @@ export default function CustomSelect({ value, onChange, options = [], label, req
                 width: '100%', padding: '10px 14px',
                 background: value === opt.value ? '#e8f4ff' : 'none',
                 border: 'none', borderRadius: '8px',
-                fontSize: '14px', fontWeight: value === opt.value ? '700' : '500',
+                fontSize, fontWeight: value === opt.value ? '700' : '500',
                 color: value === opt.value ? PRIMARY : '#333',
                 cursor: 'pointer', textAlign: 'left',
               }}

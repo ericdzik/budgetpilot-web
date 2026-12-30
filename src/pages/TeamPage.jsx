@@ -193,6 +193,11 @@ export default function TeamPage() {
                             position: 'absolute', right: 0, top: 34, zIndex: 20, backgroundColor: '#fff', borderRadius: 14,
                             border: '1px solid #E5E7EB', boxShadow: '0 8px 24px rgba(0,0,0,0.1)', padding: 6, minWidth: 250,
                           }}>
+                            {isOwner && (
+                              <button onClick={() => { setMenuFor(null); navigate(`/team/${companyId}/members/${member.id}/permissions`) }} style={menuItem}>
+                                Régler les permissions
+                              </button>
+                            )}
                             {isOwner && team.roles_available.length > 1 && (
                               <button onClick={() => changeRole(member)} style={menuItem}>
                                 {member.role === 'manager' ? 'Passer en Employé' : 'Passer en Responsable'}
