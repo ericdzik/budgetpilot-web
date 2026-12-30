@@ -126,6 +126,27 @@ export default function StockPage() {
 
   const hasFilters = !!(debounced || categoryId || filter !== 'active')
 
+  // Offre gratuite : la gestion de stock n'est pas incluse
+  if (summary && summary.stock_included === false) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: PAGE_MIN_HEIGHT }}>
+        <Header title="Stock" />
+        <div style={{ flex: 1, background: BG_PAGE, padding: '24px 16px' }}>
+          <EmptyState
+            icon={Package}
+            title="La gestion de stock n'est pas incluse dans l'offre gratuite"
+            description="Passez à une offre payante pour créer vos produits, suivre vos entrées et sorties et être prévenu des ruptures."
+            action={
+              <Link to="/subscription" style={{ display: 'inline-block', padding: '10px 22px', background: PRIMARY, color: '#fff', borderRadius: 50, fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
+                Voir les offres
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: PAGE_MIN_HEIGHT }}>
       <Header
