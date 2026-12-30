@@ -37,6 +37,7 @@ import AdminPushPage from './pages/admin/AdminPushPage'
 import AdminReportPage from './pages/admin/AdminReportPage'
 import AdminActivationPage from './pages/admin/AdminActivationPage'
 import AdminPaymentsPage from './pages/admin/AdminPaymentsPage'
+import AdminProductsTrackerPage from './pages/admin/AdminProductsTrackerPage'
 
 // Pages App
 import DashboardPage from './pages/DashboardPage'
@@ -275,6 +276,7 @@ export const router = createBrowserRouter([
       { path: 'push',         element: <DevOnlyRoute><AdminPushPage /></DevOnlyRoute> },
       { path: 'report',       element: <DevOnlyRoute><AdminReportPage /></DevOnlyRoute> },
       { path: 'payments-access', element: <DevOnlyRoute><AdminPaymentsPage /></DevOnlyRoute> },
+      { path: 'products-tracker', element: <DevOnlyRoute><AdminProductsTrackerPage /></DevOnlyRoute> },
     ],
   },
 ])

@@ -1,6 +1,7 @@
+import ProductThumb from '../components/stock/ProductThumb'
 import { useState, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, Package, Wrench, Tags, ChevronRight, History, Settings, Download } from 'lucide-react'
+import { Plus, Search, Package, Tags, ChevronRight, History, Settings, Download } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 import Header from '../components/layout/Header'
 import Button from '../components/ui/Button'
@@ -125,6 +126,27 @@ export default function StockPage() {
 
   const hasFilters = !!(debounced || categoryId || filter !== 'active')
 
+  // Offre gratuite : la gestion de stock n'est pas incluse
+  if (summary && summary.stock_included === false) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', minHeight: PAGE_MIN_HEIGHT }}>
+        <Header title="Stock" />
+        <div style={{ flex: 1, background: BG_PAGE, padding: '24px 16px' }}>
+          <EmptyState
+            icon={Package}
+            title="La gestion de stock n'est pas incluse dans l'offre gratuite"
+            description="Passez à une offre payante pour créer vos produits, suivre vos entrées et sorties et être prévenu des ruptures."
+            action={
+              <Link to="/subscription" style={{ display: 'inline-block', padding: '10px 22px', background: PRIMARY, color: '#fff', borderRadius: 50, fontWeight: 600, fontSize: 14, textDecoration: 'none' }}>
+                Voir les offres
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: PAGE_MIN_HEIGHT }}>
       <Header
@@ -229,9 +251,7 @@ export default function StockPage() {
                     onMouseEnter={(e) => { e.currentTarget.style.background = '#fafcff' }} onMouseLeave={(e) => { e.currentTarget.style.background = '' }}>
                     <td style={{ ...td, boxShadow: `inset 4px 0 0 ${stockStatus(p).color}` }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <div style={{ width: 40, height: 40, borderRadius: 10, background: '#E3F2FD', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', flexShrink: 0 }}>
-                          {p.photo_url ? <img src={p.photo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : p.track_stock ? <Package size={18} color={PRIMARY} /> : <Wrench size={18} color={PRIMARY} />}
-                        </div>
+                        <ProductThumb product={p} size={40} radius={10} />
                         <div style={{ minWidth: 0 }}>
                           <Link to={`/stock/${p.id}`} onClick={(e) => e.stopPropagation()} style={{ display: 'block', fontWeight: 600, color: '#000', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>{p.name}</Link>
                           {p.reference && <div style={{ fontSize: 14, color: '#999' }}>{p.reference}</div>}

@@ -20,6 +20,9 @@ export const adminService = {
   // ── Dashboard ─────────────────────────────────────────────────────────────
   getDashboard: () => api.get('/admin/dashboard', adminHeaders()),
 
+  // ── Suivi des produits créés (compte dev) ─────────────────────────────────
+  getProductsTracker: (params = {}) => api.get('/admin/products-tracker', { ...adminHeaders(), params }),
+
   // ── Utilisateurs ──────────────────────────────────────────────────────────
   getUsers: (params = {}) => api.get('/admin/users', { ...adminHeaders(), params }),
   exportUsers: (params = {}) => api.get('/admin/users/export', { ...adminHeaders(), params, responseType: 'blob' }),

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { CircleDollarSign, Trash2, AlertTriangle, Store, Download } from 'lucide-react'
+import { CircleDollarSign, Trash2, AlertTriangle, Store, Download, CheckCircle2 } from 'lucide-react'
 
 const PRIMARY = '#1E88E5'
 
@@ -12,7 +12,8 @@ const PRIMARY = '#1E88E5'
  *  - confirmLabel: string (défaut: 'Confirmer')
  *  - cancelLabel: string (défaut: 'Annuler')
  *  - confirmColor: string (défaut: '#1E88E5')
- *  - icon: 'pay' | 'delete' | 'warning' | 'store' (optionnel)
+ *  - icon: 'pay' | 'delete' | 'warning' | 'store' | 'success' (optionnel)
+ *  - message: texte ou contenu React (liste de produits, par exemple)
  *  - requiredText: string (optionnel) — champ de saisie : la confirmation reste grisée
  *    tant que le texte saisi n'est pas identique (suppression d'une entreprise)
  *  - hideCancel: bool (optionnel) — un seul bouton
@@ -47,9 +48,12 @@ export default function ConfirmDialog({
       ? <Trash2 size={36} color="#1E88E5" />
       : icon === 'store'
         ? <Store size={36} color="#1E88E5" />
-        : <AlertTriangle size={36} color="#FF9800" />
+        : icon === 'success'
+          ? <CheckCircle2 size={36} color="#2E7D32" />
+          : <AlertTriangle size={36} color="#FF9800" />
 
-  const iconBg = icon === 'pay' || icon === 'store' ? '#E3F2FD'
+  const iconBg = icon === 'success' ? '#E8F5E9'
+    : icon === 'pay' || icon === 'store' ? '#E3F2FD'
     : icon === 'delete' ? '#E3F2FD'
     : '#FFF3E0'
 
@@ -85,12 +89,12 @@ export default function ConfirmDialog({
 
         {/* Message */}
         {message && (
-          <p style={{
+          <div style={{
             textAlign: 'center', fontSize: '19px', color: '#666',
             margin: '0 0 32px', lineHeight: 1.5,
           }}>
             {message}
-          </p>
+          </div>
         )}
 
         {requiredText && (
