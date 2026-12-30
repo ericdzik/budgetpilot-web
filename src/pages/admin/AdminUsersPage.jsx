@@ -66,6 +66,13 @@ function formatLastActivity(d) {
 }
 
 export default function AdminUsersPage() {
+  // Écran moyen : la colonne « Entreprises » (peu utile) laisse la place aux autres
+  const [narrow, setNarrow] = useState(() => window.innerWidth < 1200)
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < 1200)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -458,7 +465,7 @@ export default function AdminUsersPage() {
         overflow: 'hidden',
         overflowX: 'auto',
       }}>
-        <table style={{ width: '100%', minWidth: '900px', borderCollapse: 'collapse', fontSize: '14px' }}>
+        <table style={{ width: '100%', minWidth: '760px', borderCollapse: 'collapse', fontSize: '13px' }}>
           <thead>
             <tr style={{ backgroundColor: '#f8f9fb' }}>
               {[
@@ -468,18 +475,18 @@ export default function AdminUsersPage() {
                 { label: 'Inscription', key: 'created_at' },
                 { label: 'Clients', key: 'clients_count' },
                 { label: 'Docs', key: 'docs_count' },
-                { label: 'Entreprises', key: null },
+                ...(narrow ? [] : [{ label: 'Entreprises', key: null }]),
                 { label: 'Dernière activité', key: 'last_activity_at' },
-                { label: 'Risque churn', key: null },
+                { label: 'Risque', key: null },
               ].map(({ label, key }) => (
                 <th key={label} onClick={key ? () => handleSort(key) : undefined} onDoubleClick={key ? (e) => { e.preventDefault(); handleSortRemove(key) } : undefined} title={key ? 'Clic : trier · Double-clic : retirer du tri' : undefined} style={{
-                  padding: '12px 16px', textAlign: 'left',
+                  padding: '12px 10px', textAlign: 'left',
                   fontSize: '12px', fontWeight: '600', color: '#888',
                   textTransform: 'uppercase', letterSpacing: '0.4px',
                   borderBottom: '1px solid #f0f0f0',
                   cursor: key ? 'pointer' : 'default',
                   userSelect: 'none',
-                  whiteSpace: 'nowrap',
+                  whiteSpace: 'normal', lineHeight: 1.25, verticalAlign: 'bottom',
                 }}>
                   {label}{key && <SortIcon colKey={key} />}
                 </th>
@@ -489,13 +496,13 @@ export default function AdminUsersPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} style={{ padding: '48px', textAlign: 'center', color: '#aaa' }}>
+                <td colSpan={narrow ? 8 : 9} style={{ padding: '48px', textAlign: 'center', color: '#aaa' }}>
                   Chargement...
                 </td>
               </tr>
             ) : users.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ padding: '48px', textAlign: 'center', color: '#aaa' }}>
+                <td colSpan={narrow ? 8 : 9} style={{ padding: '48px', textAlign: 'center', color: '#aaa' }}>
                   Aucun utilisateur trouvé
                 </td>
               </tr>
@@ -509,7 +516,7 @@ export default function AdminUsersPage() {
                   onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}
                 >
                   {/* Utilisateur */}
-                  <td style={{ padding: '14px 16px' }}>
+                  <td style={{ padding: '12px 10px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <div style={{
                         width: 34, height: 34, borderRadius: '50%',
@@ -519,23 +526,23 @@ export default function AdminUsersPage() {
                       }}>
                         {(u.name || 'U')[0].toUpperCase()}
                       </div>
-                      <div>
-                        <p style={{ margin: 0, fontWeight: '600', color: '#111', fontSize: '14px' }}>
+                      <div style={{ minWidth: 0, maxWidth: '200px' }}>
+                        <p style={{ margin: 0, fontWeight: '600', color: '#111', fontSize: '14px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {u.name || '—'}
                         </p>
-                        <p style={{ margin: 0, color: '#888', fontSize: '12px' }}>{u.email}</p>
+                        <p title={u.email} style={{ margin: 0, color: '#888', fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{u.email}</p>
                       </div>
                     </div>
                   </td>
-                  <td style={{ padding: '14px 16px', color: '#555', whiteSpace: 'nowrap' }}>{u.phone || '—'}</td>
-                  <td style={{ padding: '14px 16px' }}><PlanBadge plan={u.display_plan || u.plan} /></td>
-                  <td style={{ padding: '14px 16px', color: '#555' }}>{formatDate(u.created_at)}</td>
-                  <td style={{ padding: '14px 16px', color: '#555', textAlign: 'center' }}>{u.clients_count ?? 0}</td>
-                  <td style={{ padding: '14px 16px', color: '#555', textAlign: 'center' }}>
+                  <td style={{ padding: '12px 10px', color: '#555', whiteSpace: 'nowrap' }}>{u.phone || '—'}</td>
+                  <td style={{ padding: '12px 10px' }}><PlanBadge plan={u.display_plan || u.plan} /></td>
+                  <td style={{ padding: '12px 10px', color: '#555' }}>{formatDate(u.created_at)}</td>
+                  <td style={{ padding: '12px 10px', color: '#555', textAlign: 'center' }}>{u.clients_count ?? 0}</td>
+                  <td style={{ padding: '12px 10px', color: '#555', textAlign: 'center' }}>
                     {((u.documents_count ?? 0) + (u.expenses_count ?? 0) + (u.revenues_count ?? 0))}
                   </td>
-                  <td style={{ padding: '14px 16px', color: '#555', textAlign: 'center' }}>{u.companies_count ?? 1}</td>
-                  <td style={{ padding: '14px 16px', textAlign: 'center' }}>
+                  {!narrow && <td style={{ padding: '12px 10px', color: '#555', textAlign: 'center' }}>{u.companies_count ?? 1}</td>}
+                  <td style={{ padding: '12px 10px', textAlign: 'center' }}>
                     {u.last_activity_at ? (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                         <span style={{ fontSize: '13px', fontWeight: '600', color: '#111' }}>
@@ -549,7 +556,7 @@ export default function AdminUsersPage() {
                       <span style={{ color: '#555' }}>—</span>
                     )}
                   </td>
-                  <td style={{ padding: '14px 16px' }}><ChurnBadge risk={u.churn_risk} /></td>
+                  <td style={{ padding: '12px 10px' }}><ChurnBadge risk={u.churn_risk} /></td>
                 </tr>
               ))
             )}
